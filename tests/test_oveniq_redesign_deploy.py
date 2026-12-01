@@ -1,9 +1,16 @@
 """Automated tests for OVENIQ redesign, owner dashboard charts, and production config."""
 
+import contextlib
+import io
+import os
 import re
+import tempfile
 from datetime import date, timedelta
 
 import pytest
+from alembic import command
+from alembic.config import Config as AlembicConfig
+from sqlalchemy import create_engine, text
 
 from app import create_app
 from app.extensions import db
@@ -143,4 +150,66 @@ def test_production_config_and_database_url_normalization(monkeypatch):
         assert db.engine.dialect.name == "postgresql"
         assert db.engine.dialect.driver == "psycopg2"
         assert "db" in prod_app.cli.commands
+
+
+def test_stage3_migration_postgresql_boolean_defaults_and_roundtrip(monkeypatch):
+    """Migration 40ff326bbc6d emits PostgreSQL BOOLEAN DEFAULT false/true and round-trips cleanly."""
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@localhost:5432/oveniq_test")
+    prod_app = create_app("production")
+
+    sql_buffer = io.StringIO()
+    with prod_app.app_context(), contextlib.redirect_stdout(sql_buffer):
+        cfg = AlembicConfig("migrations/alembic.ini")
+        cfg.set_main_option("script_location", "migrations")
+        command.upgrade(cfg, "838cb9973eca:40ff326bbc6d", sql=True)
+
+    pg_sql = sql_buffer.getvalue()
+    assert "ALTER TABLE products ADD COLUMN is_featured BOOLEAN DEFAULT false NOT NULL" in pg_sql
+    assert "ALTER TABLE products ADD COLUMN is_customizable BOOLEAN DEFAULT true NOT NULL" in pg_sql
+    assert "DEFAULT 0" not in pg_sql
+    assert "DEFAULT 1" not in pg_sql
+
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as tmp:
+        tmp_path = tmp.name
+
+    try:
+        monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path.replace(os.sep, '/')}")
+        dev_app = create_app("development")
+        with dev_app.app_context():
+            cfg = AlembicConfig("migrations/alembic.ini")
+            cfg.set_main_option("script_location", "migrations")
+            command.upgrade(cfg, "838cb9973eca")
+
+            eng = create_engine(dev_app.config["SQLALCHEMY_DATABASE_URI"])
+            with eng.begin() as conn:
+                conn.execute(
+                    text(
+                        "INSERT INTO product_categories (name, description, is_active) "
+                        "VALUES ('Migration Cat', 'Desc', 1)"
+                    )
+                )
+                conn.execute(
+                    text(
+                        "INSERT INTO products (name, category_id, base_price, is_available, created_at, updated_at) "
+                        "VALUES ('Legacy Cake', 1, 950.00, 1, '2026-12-01', '2026-12-01')"
+                    )
+                )
+
+            command.upgrade(cfg, "head")
+            with eng.connect() as conn:
+                row = conn.execute(
+                    text("SELECT is_featured, is_customizable FROM products WHERE name='Legacy Cake'")
+                ).fetchone()
+                assert tuple(row) == (0, 1)
+
+            command.downgrade(cfg, "838cb9973eca")
+            command.upgrade(cfg, "head")
+            with eng.connect() as conn:
+                rev = conn.execute(text("SELECT version_num FROM alembic_version")).fetchone()
+                assert rev[0] == "40ff326bbc6d"
+            eng.dispose()
+            db.engine.dispose()
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
     assert prod_app.config["SESSION_COOKIE_SECURE"] is True

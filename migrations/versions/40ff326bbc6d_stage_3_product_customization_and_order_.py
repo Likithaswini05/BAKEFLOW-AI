@@ -28,8 +28,8 @@ def upgrade():
         batch_op.create_index(batch_op.f('ix_orders_submission_token'), ['submission_token'], unique=True)
 
     with op.batch_alter_table('products', schema=None) as batch_op:
-        batch_op.add_column(sa.Column('is_featured', sa.Boolean(), server_default=sa.text('0'), nullable=False))
-        batch_op.add_column(sa.Column('is_customizable', sa.Boolean(), server_default=sa.text('1'), nullable=False))
+        batch_op.add_column(sa.Column('is_featured', sa.Boolean(), server_default=sa.false(), nullable=False))
+        batch_op.add_column(sa.Column('is_customizable', sa.Boolean(), server_default=sa.true(), nullable=False))
         batch_op.add_column(sa.Column('available_flavours', sa.Text(), nullable=True))
         batch_op.add_column(sa.Column('available_sizes', sa.Text(), nullable=True))
         batch_op.create_index(batch_op.f('ix_products_is_featured'), ['is_featured'], unique=False)
