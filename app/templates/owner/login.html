@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Owner Login | {{ bakery.name }}{% endblock %}
+
+{% block content %}
+<section class="py-5">
+  <div class="container py-lg-3">
+    <div class="row justify-content-center">
+      <div class="col-md-8 col-lg-5">
+        <div class="contact-card p-4 p-md-5">
+          <div class="text-center mb-4">
+            <span class="badge rounded-pill bg-pastel-blush text-chocolate px-3 py-2 mb-2">
+              Owner Portal
+            </span>
+            <h1 class="h3 fw-bold text-chocolate mb-1">Sign In to OVENIQ</h1>
+            <p class="small text-muted-brown mb-0">
+              Manage {{ bakery.name }} products, orders, and settings.
+            </p>
+          </div>
+
+          <form method="post" action="{{ url_for('owner.login') }}" novalidate>
+            {{ form.hidden_tag() }}
+
+            <div class="mb-3">
+              {{ form.identifier.label(class="form-label fw-semibold text-chocolate small") }}
+              {{ form.identifier(class="form-control", placeholder="Username or email address", autocomplete="username") }}
+              {% for error in form.identifier.errors %}
+              <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="mb-3">
+              {{ form.password.label(class="form-label fw-semibold text-chocolate small") }}
+              {{ form.password(class="form-control", placeholder="Enter your password", autocomplete="current-password") }}
+              {% for error in form.password.errors %}
+              <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="form-check mb-4">
+              {{ form.remember_me(class="form-check-input") }}
+              {{ form.remember_me.label(class="form-check-label small text-muted-brown") }}
+            </div>
+
+            <div class="d-grid">
+              {{ form.submit(class="btn btn-chocolate btn-lg") }}
+            </div>
+          </form>
+
+          {% if setup_available %}
+          <hr class="my-4 border-cream" />
+          <div class="text-center small text-muted-brown">
+            First time running BakeFlow AI?
+            <a href="{{ url_for('owner.register') }}" class="fw-semibold link-chocolate">
+              Create the initial owner account
+            </a>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

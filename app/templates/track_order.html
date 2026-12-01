@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Track Order | {{ bakery.name }}{% endblock %}
+
+{% block content %}
+<section class="py-5">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-8">
+        <div class="contact-card p-4 p-md-5 mb-4">
+          <span class="section-kicker">Secure Order Lookup</span>
+          <h1 class="h2 fw-bold text-chocolate mt-1 mb-2">Track Your Bakery Order</h1>
+          <p class="small text-muted-brown mb-4">
+            Enter both your order reference number and the phone number or email address used when
+            placing your request.
+          </p>
+
+          <form
+            method="post"
+            action="{{ url_for('main.track_order') }}"
+            class="js-loading-form"
+            novalidate
+          >
+            {{ form.hidden_tag() }}
+            <div class="row g-3 align-items-end">
+              <div class="col-md-5">
+                {{ form.order_number.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.order_number(class="form-control", placeholder="BF-20261201-XXXXXX") }}
+                {% for err in form.order_number.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-5">
+                {{ form.verification.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.verification(class="form-control", placeholder="Phone number or email") }}
+                {% for err in form.verification.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-chocolate js-submit-btn">Track</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        {% if tracked_order %}
+        <div class="contact-card p-4 p-md-5">
+          <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-4">
+            <div>
+              <div class="small text-muted-brown">Order Reference</div>
+              <h2 class="h4 fw-bold text-chocolate mb-0">{{ tracked_order.order_number }}</h2>
+            </div>
+            <span class="badge rounded-pill bg-pastel-butter text-chocolate px-3 py-2 fs-6">
+              {{ tracked_order.status.replace('_', ' ').title() }}
+            </span>
+          </div>
+
+          <div class="row g-3 small mb-4">
+            <div class="col-sm-4">
+              <div class="text-muted-brown">Requested Date</div>
+              <div class="fw-semibold text-chocolate">
+                {{ tracked_order.event_date.strftime('%Y-%m-%d') if tracked_order.event_date else 'Not specified' }}
+              </div>
+            </div>
+            <div class="col-sm-4">
+              <div class="text-muted-brown">Preferred Time</div>
+              <div class="fw-semibold text-chocolate">{{ tracked_order.preferred_time or 'Not specified' }}</div>
+            </div>
+            <div class="col-sm-4">
+              <div class="text-muted-brown">Fulfillment</div>
+              <div class="fw-semibold text-chocolate text-capitalize">{{ tracked_order.order_type }}</div>
+            </div>
+          </div>
+
+          <h3 class="h6 fw-bold text-chocolate mb-2">Order Items</h3>
+          <div class="table-responsive mb-4">
+            <table class="table align-middle small mb-0">
+              <thead>
+                <tr class="text-muted-brown">
+                  <th>Item</th>
+                  <th>Flavour &amp; Size</th>
+                  <th>Qty</th>
+                  <th class="text-end">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in tracked_order.items %}
+                <tr>
+                  <td class="fw-semibold text-chocolate">
+                    {{ item.cake_type or (item.product.name if item.product else 'Custom Cake') }}
+                  </td>
+                  <td>{{ item.flavour or '-' }} / {{ item.size or '-' }}</td>
+                  <td>{{ item.quantity }}</td>
+                  <td class="text-end">
+                    {% if item.subtotal > 0 %}
+                    {{ item.subtotal|inr }}
+                    {% else %}
+                    Quotation pending owner approval
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center p-3 rounded-3 bg-light mb-3 small">
+            <span class="fw-semibold text-chocolate">Order Total (INR)</span>
+            <span class="fw-bold text-chocolate">
+              {% if tracked_order.total_amount > 0 %}
+              {{ tracked_order.total_amount|inr }}
+              {% else %}
+              Quotation pending owner approval
+              {% endif %}
+            </span>
+          </div>
+
+          {% if latest_history %}
+          <div class="health-status-box p-3 small">
+            <div class="fw-semibold text-chocolate mb-1">Latest Status Update</div>
+            <div class="text-muted-brown">
+              <strong>{{ latest_history.new_status.replace('_', ' ').title() }}</strong>
+              &bull; {{ latest_history.created_at.strftime('%Y-%m-%d %H:%M UTC') }}
+              {% if latest_history.note %}
+              <div class="mt-1">{{ latest_history.note }}</div>
+              {% endif %}
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        {% elif lookup_attempted %}
+        <div class="contact-card p-4 text-center">
+          <p class="small text-muted-brown mb-0">
+            No matching order was displayed. Make sure both the order reference and your phone
+            number or email match what was submitted.
+          </p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

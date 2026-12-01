@@ -1,0 +1,39 @@
+# Render Blueprint for OVENIQ (AI-Powered Bakery Management Platform)
+# Docs: https://render.com/docs/blueprint-spec
+# Never commit real API keys or secrets into this file.
+
+databases:
+  - name: oveniq-db
+    databaseName: oveniq
+    user: oveniq_user
+    plan: free
+
+services:
+  - type: web
+    name: oveniq-web
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: flask db upgrade && python seed.py && gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: FLASK_APP
+        value: run.py
+      - key: FLASK_ENV
+        value: production
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: DEFAULT_CURRENCY
+        value: INR
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: oveniq-db
+          property: connectionString
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile

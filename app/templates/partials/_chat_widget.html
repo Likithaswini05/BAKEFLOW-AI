@@ -1,0 +1,94 @@
+<div id="bakeflowChatRoot" class="bakeflow-chat-root">
+  <button
+    id="bakeflowChatToggle"
+    type="button"
+    class="btn btn-chocolate bakeflow-chat-launcher shadow-lg d-inline-flex align-items-center gap-2"
+    aria-label="Open OVENIQ AI Assistant chat"
+    aria-expanded="false"
+    aria-controls="bakeflowChatPanel"
+  >
+    <i class="bi bi-chat-dots-fill" aria-hidden="true"></i>
+    <span>Ask OVENIQ AI</span>
+  </button>
+
+  <section
+    id="bakeflowChatPanel"
+    class="bakeflow-chat-panel shadow-lg"
+    aria-label="OVENIQ AI Customer Assistant"
+    hidden
+  >
+    <header class="bakeflow-chat-header d-flex align-items-center justify-content-between px-3 py-2">
+      <div class="d-flex align-items-center gap-2">
+        <span class="status-dot" aria-hidden="true"></span>
+        <div>
+          <div class="fw-bold text-cream small">OVENIQ AI Assistant</div>
+          <div class="chat-header-subtext">Intelligence Behind Every Order</div>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-1">
+        <button
+          id="bakeflowChatNewBtn"
+          type="button"
+          class="btn btn-sm chat-header-btn"
+          title="Start a new conversation"
+          aria-label="Start a new conversation"
+        >
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+          <span class="d-none d-sm-inline ms-1">New</span>
+        </button>
+        <button
+          id="bakeflowChatCloseBtn"
+          type="button"
+          class="btn btn-sm chat-header-btn"
+          title="Close chat"
+          aria-label="Close chat"
+        >
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <div id="bakeflowChatAlert" class="alert alert-warning small rounded-0 mb-0 py-2 px-3" role="alert" hidden></div>
+
+    <div
+      id="bakeflowChatMessages"
+      class="bakeflow-chat-messages p-3 d-flex flex-column gap-2"
+      aria-live="polite"
+    >
+      <div class="chat-bubble chat-bubble-assistant me-auto">
+        <div class="chat-meta mb-1">OVENIQ AI</div>
+        <p class="mb-0 small">
+          Hello! Welcome to {{ bakery.name }} on OVENIQ. Ask me about our cakes, flavours,
+          configured INR prices, opening hours, pickup/delivery, or how to request a custom cake.
+        </p>
+      </div>
+    </div>
+
+    <div id="bakeflowChatLoading" class="bakeflow-chat-loading px-3 py-2 small" hidden>
+      <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+      OVENIQ AI is checking our bakery menu...
+    </div>
+
+    <form id="bakeflowChatForm" class="bakeflow-chat-form p-2 border-top border-cream" novalidate>
+      <label for="bakeflowChatInput" class="visually-hidden">Type your bakery question</label>
+      <div class="d-flex align-items-end gap-2">
+        <textarea
+          id="bakeflowChatInput"
+          class="form-control form-control-sm bakeflow-chat-input"
+          rows="1"
+          maxlength="1000"
+          placeholder="Ask about cakes, prices, or custom orders..."
+          aria-label="Message BakeFlow AI Assistant"
+        ></textarea>
+        <button
+          id="bakeflowChatSendBtn"
+          type="submit"
+          class="btn btn-chocolate btn-sm px-3 flex-shrink-0"
+          aria-label="Send message"
+        >
+          <i class="bi bi-send-fill" aria-hidden="true"></i>
+        </button>
+      </div>
+    </form>
+  </section>
+</div>

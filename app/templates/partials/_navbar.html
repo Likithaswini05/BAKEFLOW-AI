@@ -1,0 +1,57 @@
+<nav class="navbar navbar-expand-lg sticky-top bakeflow-navbar" aria-label="Primary Navigation">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('main.home') }}">
+      <span class="brand-badge d-inline-flex align-items-center justify-content-center">
+        <i class="bi bi-cake2-fill" aria-hidden="true"></i>
+      </span>
+      <span class="brand-text">
+        OVEN<span class="brand-accent">IQ</span>
+      </span>
+    </a>
+
+    <button
+      class="navbar-toggler border-0 shadow-none"
+      type="button"
+      data-bs-toggle="collapse"
+      data-bs-target="#mainNavbar"
+      aria-controls="mainNavbar"
+      aria-expanded="false"
+      aria-label="Toggle navigation"
+    >
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="mainNavbar">
+      <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'main.home' %}active fw-semibold{% endif %}" href="{{ url_for('main.home') }}">Home</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint in ['main.menu', 'main.product_detail'] %}active fw-semibold{% endif %}" href="{{ url_for('main.menu') }}">Menu</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'main.custom_order' %}active fw-semibold{% endif %}" href="{{ url_for('main.custom_order') }}">Custom Cakes</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'main.track_order' %}active fw-semibold{% endif %}" href="{{ url_for('main.track_order') }}">Track Order</a>
+        </li>
+        <li class="nav-item">
+          {% if current_user.is_authenticated %}
+          <a class="nav-link fw-semibold" href="{{ url_for('owner.dashboard') }}">
+            <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i>Dashboard
+          </a>
+          {% else %}
+          <a class="nav-link" href="{{ url_for('owner.login') }}">
+            <i class="bi bi-person-lock me-1" aria-hidden="true"></i>Owner Login
+          </a>
+          {% endif %}
+        </li>
+        <li class="nav-item ms-lg-2 mt-2 mt-lg-0">
+          <a class="btn btn-chocolate btn-sm px-3" href="{{ url_for('main.custom_order') }}">
+            Order Now
+          </a>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>

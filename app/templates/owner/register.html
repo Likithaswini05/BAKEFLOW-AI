@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Initial Owner Setup | {{ bakery.name }}{% endblock %}
+
+{% block content %}
+<section class="py-5">
+  <div class="container py-lg-3">
+    <div class="row justify-content-center">
+      <div class="col-md-8 col-lg-5">
+        <div class="contact-card p-4 p-md-5">
+          <div class="text-center mb-4">
+            <span class="badge rounded-pill bg-pastel-butter text-chocolate px-3 py-2 mb-2">
+              First-Time Setup
+            </span>
+            <h1 class="h3 fw-bold text-chocolate mb-1">Create Owner Account</h1>
+            <p class="small text-muted-brown mb-0">
+              Public registration automatically closes once the first owner account is created.
+            </p>
+          </div>
+
+          <form method="post" action="{{ url_for('owner.register') }}" novalidate>
+            {{ form.hidden_tag() }}
+
+            <div class="mb-3">
+              {{ form.username.label(class="form-label fw-semibold text-chocolate small") }}
+              {{ form.username(class="form-control", placeholder="e.g. bakery_owner", autocomplete="username") }}
+              {% for error in form.username.errors %}
+              <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="mb-3">
+              {{ form.email.label(class="form-label fw-semibold text-chocolate small") }}
+              {{ form.email(class="form-control", placeholder="owner@example.com", autocomplete="email") }}
+              {% for error in form.email.errors %}
+              <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="mb-3">
+              {{ form.password.label(class="form-label fw-semibold text-chocolate small") }}
+              {{ form.password(class="form-control", placeholder="Minimum 8 characters", autocomplete="new-password") }}
+              {% for error in form.password.errors %}
+              <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="mb-4">
+              {{ form.confirm_password.label(class="form-label fw-semibold text-chocolate small") }}
+              {{ form.confirm_password(class="form-control", placeholder="Re-enter password", autocomplete="new-password") }}
+              {% for error in form.confirm_password.errors %}
+              <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="d-grid">
+              {{ form.submit(class="btn btn-chocolate btn-lg") }}
+            </div>
+          </form>
+
+          <hr class="my-4 border-cream" />
+          <div class="text-center small text-muted-brown">
+            First time running OVENIQ? Or already have an account?
+            <a href="{{ url_for('owner.login') }}" class="fw-semibold link-chocolate">Sign in here</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,355 @@
+{% extends "base.html" %}
+
+{% block title %}OVENIQ | {{ bakery.name }}{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero-section py-5 py-lg-6">
+  <div class="container py-lg-3">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="eyebrow-pill d-inline-flex align-items-center gap-2 mb-3">
+          <i class="bi bi-stars" aria-hidden="true"></i>
+          <span>OVENIQ &bull; AI-Powered Bakery Management Platform</span>
+        </span>
+        <h1 class="display-4 fw-bold hero-title mb-3">
+          Intelligence Behind Every Order.
+        </h1>
+        <p class="lead hero-subtitle mb-4">
+          Experience <strong>{{ bakery.name }}</strong> powered by <strong>OVENIQ</strong>.
+          Browse handcrafted cakes with transparent INR pricing, submit custom celebration
+          requests, and get instant answers from our AI bakery assistant.
+        </p>
+        <div class="d-flex flex-wrap gap-3">
+          <a href="{{ url_for('main.custom_order') }}" class="btn btn-coral btn-lg px-4">
+            Order Now
+          </a>
+          <a href="{{ url_for('main.menu') }}" class="btn btn-outline-chocolate btn-lg px-4">
+            Explore Menu
+          </a>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-4 pt-2 small">
+          {% if bakery.pickup_enabled %}
+          <span class="hero-pill-badge">
+            <i class="bi bi-shop me-1 text-primary" aria-hidden="true"></i>In-Store Pickup
+          </span>
+          {% endif %}
+          {% if bakery.delivery_enabled %}
+          <span class="hero-pill-badge">
+            <i class="bi bi-truck me-1 text-success" aria-hidden="true"></i>Local Delivery
+          </span>
+          {% endif %}
+          <span class="hero-pill-badge">
+            <i class="bi bi-shield-check me-1 text-warning" aria-hidden="true"></i>Owner-Approved Orders
+          </span>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="hero-photo-frame">
+          <img
+            src="{{ url_for('static', filename='images/hero-cake.jpg') }}"
+            alt="Two-tier celebration cake showcased on OVENIQ for {{ bakery.name }}"
+            class="img-fluid w-100 hero-cake-photo"
+          />
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Featured Products Section (Database-Driven) -->
+<section id="popular-cakes" class="py-5 section-cream-alt">
+  <div class="container py-lg-3">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-5">
+      <div>
+        <span class="section-kicker">Fresh From Our Kitchen (Demo Menu)</span>
+        <h2 class="display-6 fw-bold text-chocolate mt-2 mb-1">Popular Signature Cakes</h2>
+        <p class="text-muted-brown mb-0">
+          Loaded live from the OVENIQ database with configured fictional INR demo prices.
+        </p>
+      </div>
+      <a href="{{ url_for('main.menu') }}" class="btn btn-outline-chocolate">
+        View Full Menu <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+      </a>
+    </div>
+
+    {% if featured_products %}
+    <div class="row g-4">
+      {% for product in featured_products %}
+      <div class="col-md-6 col-lg-3">
+        <article class="card h-100 bakeflow-card border-0 pastel-tile-{{ loop.index0 % 4 }}">
+          <a href="{{ url_for('main.product_detail', product_id=product.id) }}" class="product-thumb-wrap">
+            <img
+              src="{{ product.image_url or url_for('static', filename='images/hero-cake.jpg') }}"
+              alt="{{ product.name }}"
+              class="card-img-top product-card-img"
+              loading="lazy"
+            />
+          </a>
+          <div class="card-body d-flex flex-column p-4">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+              <span class="small fw-semibold text-muted-brown">{{ product.category.name }}</span>
+              {% if product.is_available %}
+              <span class="badge bg-pastel-mint rounded-pill">Available</span>
+              {% else %}
+              <span class="badge bg-secondary-subtle text-secondary rounded-pill">Unavailable</span>
+              {% endif %}
+            </div>
+            <h3 class="h5 fw-bold text-chocolate mb-2">
+              <a href="{{ url_for('main.product_detail', product_id=product.id) }}" class="text-decoration-none text-chocolate">
+                {{ product.name }}
+              </a>
+            </h3>
+            <p class="card-text small text-muted-brown flex-grow-1 mb-3">
+              {{ (product.description or '')[:110] }}{% if product.description and product.description|length > 110 %}&hellip;{% endif %}
+            </p>
+            <div class="pt-3 border-top border-cream d-flex justify-content-between align-items-center">
+              <span class="fw-bold text-chocolate fs-6">{{ product.base_price|inr }}</span>
+              <a href="{{ url_for('main.product_detail', product_id=product.id) }}" class="btn btn-sm btn-chocolate px-3">
+                View Details
+              </a>
+            </div>
+          </div>
+        </article>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="contact-card p-5 text-center">
+      <p class="text-muted-brown mb-3">
+        No featured products are currently listed in the database.
+      </p>
+      <a href="{{ url_for('main.custom_order') }}" class="btn btn-chocolate">
+        Request a Custom Cake
+      </a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- Categories Section (Database-Driven) -->
+{% if categories %}
+<section id="categories" class="py-5">
+  <div class="container py-lg-2">
+    <div class="section-heading text-center mx-auto mb-5">
+      <span class="section-kicker">Browse by Category</span>
+      <h2 class="display-6 fw-bold text-chocolate mt-2">Explore Our Bakery Categories</h2>
+      <p class="text-muted-brown">
+        Select a category below to filter our live bakery catalog.
+      </p>
+    </div>
+
+    <div class="row g-4">
+      {% for cat in categories %}
+      <div class="col-sm-6 col-lg-3">
+        <a
+          href="{{ url_for('main.menu', category=cat.id) }}"
+          class="category-tile pastel-tile-{{ loop.index0 % 4 }} d-flex flex-column justify-content-between h-100 p-4 text-decoration-none"
+        >
+          <div>
+            <div class="service-icon pastel-icon-{{ loop.index0 % 4 }} mb-3">
+              <i class="bi bi-cake2" aria-hidden="true"></i>
+            </div>
+            <h3 class="h5 fw-bold text-chocolate mb-2">{{ cat.name }}</h3>
+            <p class="small text-muted-brown mb-3">
+              {{ cat.description or "Explore freshly prepared selections in this category." }}
+            </p>
+          </div>
+          <span class="small fw-semibold link-chocolate">
+            Browse Category <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+          </span>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- Custom Cake Request Section -->
+<section id="custom-cakes" class="py-5 section-pastel-warm">
+  <div class="container py-lg-3">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="section-kicker">Bespoke Creations</span>
+        <h2 class="display-6 fw-bold text-chocolate mt-2 mb-3">
+          Design Your Custom Celebration Cake
+        </h2>
+        <p class="text-muted-brown mb-4">
+          Planning a birthday, anniversary, or tiered celebration? Share your exact preferences
+          so our bakery owner can review kitchen capacity and provide a verified INR quotation.
+        </p>
+        <div class="row g-3 mb-4">
+          <div class="col-6">
+            <div class="custom-spec-pill">
+              <i class="bi bi-rulers me-2 text-primary" aria-hidden="true"></i>Weight &amp; Size
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="custom-spec-pill">
+              <i class="bi bi-cup-hot me-2 text-danger" aria-hidden="true"></i>Sponge &amp; Flavour
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="custom-spec-pill">
+              <i class="bi bi-palette me-2 text-success" aria-hidden="true"></i>Design &amp; Colours
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="custom-spec-pill">
+              <i class="bi bi-pen me-2 text-warning" aria-hidden="true"></i>Cake Message
+            </div>
+          </div>
+          <div class="col-12">
+            <div class="custom-spec-pill">
+              <i class="bi bi-calendar-event me-2 text-info" aria-hidden="true"></i>Required Date, Time &amp; Pickup or Delivery
+            </div>
+          </div>
+        </div>
+        <a href="{{ url_for('main.custom_order') }}" class="btn btn-coral btn-lg px-4">
+          Request a Custom Cake
+        </a>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="row g-3">
+          <div class="col-6">
+            <img
+              src="{{ url_for('static', filename='images/chocolate-truffle-cake.jpg') }}"
+              alt="Dark chocolate ganache layer cake"
+              class="img-fluid rounded-4 shadow-sm w-100 custom-collage-img"
+              loading="lazy"
+            />
+          </div>
+          <div class="col-6">
+            <img
+              src="{{ url_for('static', filename='images/salted-caramel-cake.jpg') }}"
+              alt="Salted caramel espresso layer cake"
+              class="img-fluid rounded-4 shadow-sm w-100 custom-collage-img"
+              loading="lazy"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Bakery Services Section -->
+<section id="services" class="py-5">
+  <div class="container py-lg-3">
+    <div class="section-heading text-center mx-auto mb-5">
+      <span class="section-kicker">Platform Capabilities</span>
+      <h2 class="display-6 fw-bold text-chocolate mt-2">Bakery Services</h2>
+      <p class="text-muted-brown">
+        Modern bakery management connecting delightful storefronts with reliable order workflows.
+      </p>
+    </div>
+
+    <div class="row g-4">
+      {% for service in services %}
+      <div class="col-md-6 col-lg-3">
+        <div class="service-tile pastel-tile-{{ loop.index0 % 4 }} h-100 p-4">
+          <div class="service-icon pastel-icon-{{ loop.index0 % 4 }} mb-3">
+            <i class="bi {{ service.icon }}" aria-hidden="true"></i>
+          </div>
+          <h3 class="h5 fw-bold text-chocolate mb-2">{{ service.title }}</h3>
+          <p class="small text-muted-brown mb-0">{{ service.description }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- How Ordering Works Section -->
+<section id="how-it-works" class="py-5 section-cream-alt">
+  <div class="container py-lg-3">
+    <div class="section-heading text-center mx-auto mb-5">
+      <span class="section-kicker">Simple &amp; Transparent</span>
+      <h2 class="display-6 fw-bold text-chocolate mt-2">How Ordering Works</h2>
+      <p class="text-muted-brown">
+        Every order starts as <strong>Pending Approval</strong> until our owner confirms capacity
+        and final pricing.
+      </p>
+    </div>
+
+    <div class="row g-4">
+      {% set stage3_steps = [
+        ("01", "pastel-icon-0", "Choose a Cake", "Browse our signature catalog on the menu or start a bespoke custom cake request."),
+        ("02", "pastel-icon-1", "Customize Your Order", "Select your flavour, weight or size, personalized message, and preferred date."),
+        ("03", "pastel-icon-butter", "Submit Your Request", "Receive an instant order reference number so you can track progress anytime."),
+        ("04", "pastel-icon-2", "Wait for Bakery Confirmation", "Our bakery owner reviews and confirms your order before baking begins.")
+      ] %}
+      {% for num, badge_cls, title, desc in stage3_steps %}
+      <div class="col-md-6 col-lg-3">
+        <div class="step-card h-100 p-4">
+          <div class="step-number {{ badge_cls }} mb-3">{{ num }}</div>
+          <h3 class="h5 fw-bold text-chocolate mb-2">{{ title }}</h3>
+          <p class="small text-muted-brown mb-0">{{ desc }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- AI Assistant Section -->
+<section id="ai-assistant" class="py-5">
+  <div class="container py-lg-3">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="section-kicker">AI Customer Assistant</span>
+        <h2 class="display-6 fw-bold text-chocolate mt-2 mb-3">
+          Meet the OVENIQ AI Assistant
+        </h2>
+        <p class="text-muted-brown mb-4">
+          Ask about available cakes, flavours, configured INR prices, opening hours, pickup and
+          delivery options, or how to submit a custom cake request. Our assistant answers using
+          live database records and never invents prices or confirms orders without owner review.
+        </p>
+        <div class="d-flex flex-wrap gap-3">
+          <button
+            id="openChatFromSectionBtn"
+            type="button"
+            class="btn btn-chocolate"
+          >
+            <i class="bi bi-chat-dots me-2" aria-hidden="true"></i>Open Website Chat
+          </button>
+          <a href="{{ url_for('main.track_order') }}" class="btn btn-outline-chocolate">
+            Track Existing Order
+          </a>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="contact-card pastel-tile-3 p-4 p-md-5">
+          <span class="badge rounded-pill bg-pastel-sky mb-3">
+            Groq-Powered Website Chat &bull; OVENIQ Live
+          </span>
+          <h3 class="h5 fw-bold text-chocolate mb-2">Live Application Health</h3>
+          <p class="small text-muted-brown mb-3">
+            Storefront, database catalog, custom ordering, secure order tracking, and the AI
+            customer assistant API are active. Verify backend health below:
+          </p>
+          <div id="healthStatusBox" class="health-status-box p-3 mb-3">
+            <div id="healthStatusText" class="small text-muted-brown">
+              Click "Check Live Health" to query <code>/health</code>.
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button id="checkHealthBtn" type="button" class="btn btn-sm btn-chocolate">
+              <i class="bi bi-activity me-1" aria-hidden="true"></i>Check Live Health
+            </button>
+            <a href="{{ url_for('main.health_check') }}" class="btn btn-sm btn-outline-chocolate">
+              Open /health JSON
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

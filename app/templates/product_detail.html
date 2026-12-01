@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product.name }} | {{ bakery.name }}{% endblock %}
+
+{% block content %}
+<section class="py-5">
+  <div class="container">
+    <nav aria-label="Breadcrumb" class="mb-4">
+      <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="{{ url_for('main.home') }}" class="link-chocolate">Home</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('main.menu') }}" class="link-chocolate">Menu</a></li>
+        <li class="breadcrumb-item active text-muted-brown" aria-current="page">{{ product.name }}</li>
+      </ol>
+    </nav>
+
+    <div class="row g-5 align-items-start">
+      <div class="col-lg-6">
+        <div class="hero-photo-frame mb-4">
+          <img
+            src="{{ product.image_url or url_for('static', filename='images/hero-cake.jpg') }}"
+            alt="{{ product.name }}"
+            class="img-fluid w-100 product-detail-img"
+          />
+        </div>
+
+        <div class="contact-card p-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <span class="badge rounded-pill bg-pastel-blush text-chocolate px-3 py-2">
+              {{ product.category.name }}
+            </span>
+            {% if product.is_available %}
+            <span class="badge bg-success-subtle text-success rounded-pill px-3 py-2">Available for Request</span>
+            {% else %}
+            <span class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2">Currently Unavailable</span>
+            {% endif %}
+          </div>
+
+          <h1 class="h2 fw-bold text-chocolate mb-2">{{ product.name }}</h1>
+          <div class="h4 fw-bold text-chocolate mb-3">
+            {{ product.base_price|inr }}
+            <span class="small fw-normal text-muted-brown">(Configured Fictional Demo Price, INR)</span>
+          </div>
+          <p class="text-muted-brown mb-4">{{ product.description }}</p>
+
+          {% if product.flavours_list %}
+          <div class="mb-3">
+            <div class="small fw-semibold text-chocolate mb-1">Available Flavours</div>
+            <div class="d-flex flex-wrap gap-2">
+              {% for flavour in product.flavours_list %}
+              <span class="badge rounded-pill bg-pastel-butter text-chocolate px-3 py-2">{{ flavour }}</span>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+
+          {% if product.sizes_list %}
+          <div class="mb-3">
+            <div class="small fw-semibold text-chocolate mb-1">Available Sizes / Portions</div>
+            <div class="d-flex flex-wrap gap-2">
+              {% for size in product.sizes_list %}
+              <span class="badge rounded-pill bg-light border text-chocolate px-3 py-2">{{ size }}</span>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="small text-muted-brown pt-2 border-top border-cream">
+            {% if product.is_customizable %}
+            <i class="bi bi-check-circle me-1 text-chocolate" aria-hidden="true"></i>
+            Custom cake message and instructions supported.
+            {% else %}
+            <i class="bi bi-info-circle me-1 text-chocolate" aria-hidden="true"></i>
+            Prepared as a curated bakery assortment.
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="contact-card p-4 p-md-5">
+          {% if product.is_available %}
+          <span class="section-kicker">Order Request</span>
+          <h2 class="h3 fw-bold text-chocolate mt-1 mb-2">Order Now</h2>
+          <p class="small text-muted-brown mb-4">
+            Submit your order request below. All requests start as
+            <strong>Pending Approval</strong> until our bakery owner confirms them.
+          </p>
+
+          <form
+            method="post"
+            action="{{ url_for('main.product_detail', product_id=product.id) }}"
+            class="js-loading-form"
+            novalidate
+          >
+            {{ form.hidden_tag() }}
+
+            <div class="row g-3">
+              <div class="col-md-6">
+                {{ form.customer_name.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.customer_name(class="form-control", placeholder="Full name") }}
+                {% for err in form.customer_name.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6">
+                {{ form.phone.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.phone(class="form-control", placeholder="+1 555 010 2030") }}
+                {% for err in form.phone.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              <div class="col-12">
+                {{ form.email.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.email(class="form-control", placeholder="you@example.com") }}
+                {% for err in form.email.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              <div class="col-md-5">
+                {{ form.flavour.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.flavour(class="form-select") }}
+                {% for err in form.flavour.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-5">
+                {{ form.size.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.size(class="form-select") }}
+                {% for err in form.size.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-2">
+                {{ form.quantity.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.quantity(class="form-control", min="1", max="20") }}
+                {% for err in form.quantity.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              <div class="col-md-6">
+                {{ form.event_date.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.event_date(class="form-control", type="date") }}
+                {% for err in form.event_date.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6">
+                {{ form.preferred_time.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.preferred_time(class="form-control", placeholder="e.g. 4:00 PM") }}
+                {% for err in form.preferred_time.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              <div class="col-12">
+                {{ form.order_type.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.order_type(class="form-select js-order-type-select") }}
+                {% for err in form.order_type.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              <div class="col-12 js-delivery-address-group">
+                {{ form.delivery_address.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.delivery_address(class="form-control", rows="2", placeholder="Street, apartment, and delivery notes") }}
+                {% for err in form.delivery_address.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              {% if product.is_customizable %}
+              <div class="col-12">
+                {{ form.cake_message.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.cake_message(class="form-control", placeholder="e.g. Happy Birthday Maya!") }}
+                {% for err in form.cake_message.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+              {% endif %}
+
+              <div class="col-12">
+                {{ form.special_instructions.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.special_instructions(class="form-control", rows="2", placeholder="Allergies, candle notes, or delivery tips") }}
+                {% for err in form.special_instructions.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              <div class="col-12 d-grid mt-2">
+                <button type="submit" class="btn btn-chocolate btn-lg js-submit-btn">
+                  Order Now ({{ product.base_price|inr }} base)
+                </button>
+              </div>
+            </div>
+          </form>
+          {% else %}
+          <span class="badge bg-secondary-subtle text-secondary rounded-pill mb-3">Unavailable</span>
+          <h2 class="h3 fw-bold text-chocolate mb-2">Currently Unavailable</h2>
+          <p class="text-muted-brown mb-4">
+            This seasonal product is not accepting orders right now. Explore our available menu
+            items or submit a custom cake request instead.
+          </p>
+          <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('main.menu') }}" class="btn btn-chocolate">Browse Available Menu</a>
+            <a href="{{ url_for('main.custom_order') }}" class="btn btn-outline-chocolate">Request Custom Cake</a>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

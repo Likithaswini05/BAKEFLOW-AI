@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+
+{% block title %}Owner Dashboard | OVENIQ{% endblock %}
+
+{% block content %}
+<section class="py-5">
+  <div class="container">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+      <div>
+        <span class="section-kicker">Authenticated Owner Portal</span>
+        <h1 class="h2 fw-bold text-chocolate mt-2 mb-1">
+          Welcome, {{ current_user.username }}
+        </h1>
+        <p class="small text-muted-brown mb-0">
+          <strong>OVENIQ</strong> &bull;
+          {{ business_settings.business_name if business_settings else bakery.name }}
+          live bakery overview
+        </p>
+      </div>
+
+      <div class="d-flex gap-2">
+        <a href="{{ url_for('main.home') }}" class="btn btn-outline-chocolate btn-sm px-3">
+          <i class="bi bi-shop me-1" aria-hidden="true"></i>View Storefront
+        </a>
+        <form method="post" action="{{ url_for('owner.logout') }}" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="btn btn-chocolate btn-sm px-3">
+            <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Sign Out
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Colourful SaaS KPI Cards (Live DB Counts) -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-lg-3">
+        <div class="kpi-card kpi-lavender p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-semibold text-muted-brown">Active Categories</span>
+            <span class="badge bg-pastel-lavender rounded-pill"><i class="bi bi-grid" aria-hidden="true"></i></span>
+          </div>
+          <div class="display-6 fw-bold text-chocolate">{{ stats.categories_count }}</div>
+        </div>
+      </div>
+
+      <div class="col-6 col-lg-3">
+        <div class="kpi-card kpi-peach p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-semibold text-muted-brown">Menu Products</span>
+            <span class="badge bg-pastel-blush rounded-pill"><i class="bi bi-cake2" aria-hidden="true"></i></span>
+          </div>
+          <div class="display-6 fw-bold text-chocolate">{{ stats.products_count }}</div>
+          <div class="small text-muted-brown">{{ stats.available_products_count }} available</div>
+        </div>
+      </div>
+
+      <div class="col-6 col-lg-3">
+        <div class="kpi-card kpi-sky p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-semibold text-muted-brown">Customers</span>
+            <span class="badge bg-pastel-sky rounded-pill"><i class="bi bi-people" aria-hidden="true"></i></span>
+          </div>
+          <div class="display-6 fw-bold text-chocolate">{{ stats.customers_count }}</div>
+        </div>
+      </div>
+
+      <div class="col-6 col-lg-3">
+        <div class="kpi-card kpi-butter p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-semibold text-muted-brown">Pending Approvals</span>
+            <span class="badge bg-pastel-butter rounded-pill"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
+          </div>
+          <div class="display-6 fw-bold text-chocolate">{{ stats.pending_orders_count }}</div>
+          <div class="small text-muted-brown">{{ stats.orders_count }} total orders</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Database-Driven Charts Row -->
+    <div class="row g-4 mb-4">
+      <div class="col-lg-6">
+        <div class="contact-card p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fw-bold text-chocolate mb-0">Products by Category</h2>
+            <span class="badge bg-pastel-lavender rounded-pill">Live Catalog</span>
+          </div>
+          {% if chart_data.category_labels %}
+          <div class="chart-container-wrap">
+            <canvas id="categoryChart" aria-label="Products by category chart"></canvas>
+          </div>
+          {% else %}
+          <p class="small text-muted-brown mb-0">No active categories found in the database yet.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="contact-card p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fw-bold text-chocolate mb-0">Orders by Status</h2>
+            <span class="badge bg-pastel-mint rounded-pill">Live Orders</span>
+          </div>
+          {% if chart_data.status_labels %}
+          <div class="chart-container-wrap">
+            <canvas id="orderStatusChart" aria-label="Orders by status chart"></canvas>
+          </div>
+          {% else %}
+          <div class="p-4 text-center rounded-4 bg-light">
+            <p class="small text-muted-brown mb-2">
+              No orders have been submitted yet. Charts will populate automatically as customers
+              submit requests.
+            </p>
+            <a href="{{ url_for('main.menu') }}" class="btn btn-sm btn-outline-chocolate">
+              View Public Menu
+            </a>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent Orders & Catalog Tables -->
+    <div class="row g-4">
+      <div class="col-lg-8">
+        <div class="contact-card p-4 mb-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fw-bold text-chocolate mb-0">Recent Order Requests</h2>
+            <span class="badge rounded-pill bg-pastel-butter">
+              Total Orders: {{ stats.orders_count }}
+            </span>
+          </div>
+          {% if recent_orders %}
+          <div class="table-responsive">
+            <table class="table align-middle mb-0 small">
+              <thead>
+                <tr class="text-muted-brown">
+                  <th>Order Ref</th>
+                  <th>Customer</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                  <th class="text-end">Total (INR)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for order in recent_orders %}
+                <tr>
+                  <td class="fw-bold text-chocolate">{{ order.order_number }}</td>
+                  <td>{{ order.customer.name if order.customer else '-' }}</td>
+                  <td class="text-capitalize">{{ order.order_type }}</td>
+                  <td>
+                    {% if order.status == 'PENDING_APPROVAL' %}
+                    <span class="badge bg-pastel-butter rounded-pill">Pending Approval</span>
+                    {% elif order.status in ['CONFIRMED', 'COMPLETED'] %}
+                    <span class="badge bg-pastel-mint rounded-pill">{{ order.status.replace('_', ' ').title() }}</span>
+                    {% elif order.status in ['REJECTED', 'CANCELLED'] %}
+                    <span class="badge bg-pastel-blush rounded-pill">{{ order.status.replace('_', ' ').title() }}</span>
+                    {% else %}
+                    <span class="badge bg-pastel-sky rounded-pill">{{ order.status.replace('_', ' ').title() }}</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end fw-semibold">
+                    {% if order.total_amount > 0 %}
+                    {{ order.total_amount|inr }}
+                    {% else %}
+                    Quotation pending
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="small text-muted-brown mb-0">No customer order requests recorded yet.</p>
+          {% endif %}
+        </div>
+
+        <div class="contact-card p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fw-bold text-chocolate mb-0">Catalog Preview (Database)</h2>
+            <span class="badge rounded-pill bg-pastel-lavender">
+              {{ stats.products_count }} Products
+            </span>
+          </div>
+          {% if recent_products %}
+          <div class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead>
+                <tr class="small text-muted-brown">
+                  <th>Product</th>
+                  <th>Category</th>
+                  <th>Price</th>
+                  <th>Availability</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for product in recent_products %}
+                <tr>
+                  <td class="fw-semibold text-chocolate">{{ product.name }}</td>
+                  <td class="small text-muted-brown">{{ product.category.name }}</td>
+                  <td class="fw-semibold">{{ product.base_price|inr }}</td>
+                  <td>
+                    {% if product.is_available %}
+                    <span class="badge bg-pastel-mint rounded-pill">Available</span>
+                    {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary rounded-pill">Unavailable</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="small text-muted-brown mb-0">
+            No products in the database yet. Run <code>python seed.py</code> to load fictional
+            demo products.
+          </p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="contact-card pastel-tile-0 p-4 h-100">
+          <h2 class="h5 fw-bold text-chocolate mb-3">Business Settings</h2>
+          {% if business_settings %}
+          <ul class="list-unstyled small text-muted-brown d-grid gap-2 mb-0">
+            <li><strong class="text-chocolate">Name:</strong> {{ business_settings.business_name }}</li>
+            <li><strong class="text-chocolate">Hours:</strong> {{ business_settings.opening_time }} – {{ business_settings.closing_time }}</li>
+            <li><strong class="text-chocolate">Currency:</strong> {{ business_settings.currency }}</li>
+            <li><strong class="text-chocolate">Pickup:</strong> {{ "Enabled" if business_settings.pickup_enabled else "Disabled" }}</li>
+            <li><strong class="text-chocolate">Delivery:</strong> {{ "Enabled" if business_settings.delivery_enabled else "Disabled" }}</li>
+          </ul>
+          {% else %}
+          <p class="small text-muted-brown mb-0">
+            Business settings have not been seeded yet. Run <code>python seed.py</code>.
+          </p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    if (!window.Chart) return;
+
+    const chartData = {{ chart_data|tojson }};
+    const palette = ["#6d28d9", "#f26457", "#059669", "#0284c7", "#f59e0b", "#a78bfa", "#fb7185", "#34d399"];
+
+    const catCanvas = document.getElementById("categoryChart");
+    if (catCanvas && chartData.category_labels.length > 0) {
+      new Chart(catCanvas, {
+        type: "doughnut",
+        data: {
+          labels: chartData.category_labels,
+          datasets: [{
+            data: chartData.category_counts,
+            backgroundColor: palette,
+            borderWidth: 2,
+            borderColor: "#ffffff"
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    const statusCanvas = document.getElementById("orderStatusChart");
+    if (statusCanvas && chartData.status_labels.length > 0) {
+      new Chart(statusCanvas, {
+        type: "bar",
+        data: {
+          labels: chartData.status_labels,
+          datasets: [{
+            label: "Orders",
+            data: chartData.status_counts,
+            backgroundColor: ["#f59e0b", "#059669", "#0284c7", "#f26457", "#6d28d9"],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { precision: 0 } }
+          }
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

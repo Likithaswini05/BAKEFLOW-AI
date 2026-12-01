@@ -1,0 +1,65 @@
+<footer class="bakeflow-footer pt-5 pb-4 mt-5">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-lg-4">
+        <div class="d-flex align-items-center gap-2 mb-3">
+          <span class="brand-badge brand-badge-light d-inline-flex align-items-center justify-content-center">
+            <i class="bi bi-cake2-fill" aria-hidden="true"></i>
+          </span>
+          <span class="h5 mb-0 text-cream fw-bold">{{ bakery.name }}</span>
+        </div>
+        <p class="footer-muted small mb-3">
+          Fictional demonstration bakery powered by <strong>BakeFlow AI</strong>. Every order
+          request is saved securely and reviewed by the bakery owner before confirmation.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+          {% if bakery.pickup_enabled %}
+          <span class="badge rounded-pill demo-footer-pill">In-Store Pickup Available</span>
+          {% endif %}
+          {% if bakery.delivery_enabled %}
+          <span class="badge rounded-pill demo-footer-pill">Local Delivery Available</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="col-sm-6 col-lg-2">
+        <h6 class="text-cream fw-semibold mb-3">Storefront</h6>
+        <ul class="list-unstyled footer-links">
+          <li><a href="{{ url_for('main.home') }}">Home</a></li>
+          <li><a href="{{ url_for('main.menu') }}">Full Menu</a></li>
+          <li><a href="{{ url_for('main.custom_order') }}">Custom Cake Order</a></li>
+          <li><a href="{{ url_for('main.track_order') }}">Track Order</a></li>
+        </ul>
+      </div>
+
+      <div class="col-sm-6 col-lg-2">
+        <h6 class="text-cream fw-semibold mb-3">Portal</h6>
+        <ul class="list-unstyled footer-links">
+          {% if current_user.is_authenticated %}
+          <li><a href="{{ url_for('owner.dashboard') }}">Owner Dashboard</a></li>
+          {% else %}
+          <li><a href="{{ url_for('owner.login') }}">Owner Login</a></li>
+          {% endif %}
+          <li><a href="{{ url_for('main.health_check') }}">System Health (/health)</a></li>
+        </ul>
+      </div>
+
+      <div class="col-lg-4">
+        <h6 class="text-cream fw-semibold mb-3">Contact &amp; Bakery Hours (Demo)</h6>
+        <ul class="list-unstyled footer-muted small mb-0 d-grid gap-2">
+          <li><i class="bi bi-geo-alt me-2" aria-hidden="true"></i>{{ bakery.address }}</li>
+          <li><i class="bi bi-clock me-2" aria-hidden="true"></i>{{ bakery.hours }}</li>
+          <li><i class="bi bi-telephone me-2" aria-hidden="true"></i>{{ bakery.phone }}</li>
+          <li><i class="bi bi-envelope me-2" aria-hidden="true"></i>{{ bakery.email }}</li>
+        </ul>
+      </div>
+    </div>
+
+    <hr class="footer-divider my-4" />
+
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-2 small footer-muted">
+      <span>&copy; 2026 {{ bakery.name }} &bull; Fictional Demonstration Storefront</span>
+      <span>Powered by <strong>OVENIQ</strong> &mdash; Intelligence Behind Every Order.</span>
+    </div>
+  </div>
+</footer>

@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}Menu | {{ bakery.name }}{% endblock %}
+
+{% block content %}
+<section class="py-5">
+  <div class="container">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-4 mb-4">
+      <div>
+        <span class="section-kicker">Bakery Catalog (Demo)</span>
+        <h1 class="display-5 fw-bold text-chocolate mt-2 mb-1">Our Cake &amp; Pastry Menu</h1>
+        <p class="text-muted-brown mb-0">
+          All items and prices below are loaded live from the {{ bakery.name }} database.
+        </p>
+      </div>
+      <a href="{{ url_for('main.custom_order') }}" class="btn btn-chocolate px-4">
+        Request a Custom Cake
+      </a>
+    </div>
+
+    <!-- Search & Category Filter Bar -->
+    <div class="contact-card p-4 mb-4">
+      <form method="get" action="{{ url_for('main.menu') }}" class="row g-3 align-items-end">
+        <div class="col-md-6">
+          <label for="menuSearch" class="form-label small fw-semibold text-chocolate">
+            Search Products
+          </label>
+          <input
+            id="menuSearch"
+            type="search"
+            name="q"
+            value="{{ search_query }}"
+            class="form-control"
+            placeholder="Search by cake name, flavour, or description..."
+          />
+        </div>
+        <div class="col-md-4">
+          <label for="menuCategory" class="form-label small fw-semibold text-chocolate">
+            Filter by Category
+          </label>
+          <select id="menuCategory" name="category" class="form-select">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+            <option value="{{ cat.id }}" {% if selected_category == cat.id %}selected{% endif %}>
+              {{ cat.name }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2 d-grid">
+          <button type="submit" class="btn btn-chocolate">Apply</button>
+        </div>
+      </form>
+
+      {% if categories %}
+      <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top border-cream">
+        <a
+          href="{{ url_for('main.menu', q=search_query or None) }}"
+          class="btn btn-sm {% if not selected_category %}btn-chocolate{% else %}btn-outline-chocolate{% endif %}"
+        >
+          All
+        </a>
+        {% for cat in categories %}
+        <a
+          href="{{ url_for('main.menu', category=cat.id, q=search_query or None) }}"
+          class="btn btn-sm {% if selected_category == cat.id %}btn-chocolate{% else %}btn-outline-chocolate{% endif %}"
+        >
+          {{ cat.name }}
+        </a>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    {% if products %}
+    <div class="row g-4">
+      {% for product in products %}
+      <div class="col-md-6 col-lg-4">
+        <article class="card h-100 bakeflow-card border-0 pastel-tile-{{ loop.index0 % 4 }}">
+          <a href="{{ url_for('main.product_detail', product_id=product.id) }}" class="product-thumb-wrap">
+            <img
+              src="{{ product.image_url or url_for('static', filename='images/hero-cake.jpg') }}"
+              alt="{{ product.name }}"
+              class="card-img-top product-card-img"
+              loading="lazy"
+            />
+          </a>
+          <div class="card-body d-flex flex-column p-4">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+              <span class="small fw-semibold text-muted-brown">{{ product.category.name }}</span>
+              {% if product.is_available %}
+              <span class="badge bg-pastel-mint rounded-pill">Available</span>
+              {% else %}
+              <span class="badge bg-secondary-subtle text-secondary rounded-pill">Unavailable</span>
+              {% endif %}
+            </div>
+            <h2 class="h5 fw-bold text-chocolate mb-2">
+              <a href="{{ url_for('main.product_detail', product_id=product.id) }}" class="text-decoration-none text-chocolate">
+                {{ product.name }}
+              </a>
+            </h2>
+            <p class="small text-muted-brown flex-grow-1 mb-3">
+              {{ product.description or "Crafted fresh to order." }}
+            </p>
+            <div class="pt-3 border-top border-cream d-flex justify-content-between align-items-center">
+              <span class="fw-bold text-chocolate fs-5">{{ product.base_price|inr }}</span>
+              <a href="{{ url_for('main.product_detail', product_id=product.id) }}" class="btn btn-sm btn-chocolate px-3">
+                {% if product.is_available %}View &amp; Order{% else %}View Details{% endif %}
+              </a>
+            </div>
+          </div>
+        </article>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="contact-card p-5 text-center my-4">
+      <div class="service-icon mx-auto mb-3">
+        <i class="bi bi-search" aria-hidden="true"></i>
+      </div>
+      <h2 class="h4 fw-bold text-chocolate mb-2">No Matching Products Found</h2>
+      <p class="text-muted-brown mb-4">
+        Try adjusting your search keyword or clearing the selected category filter, or request a
+        custom cake tailored to your event.
+      </p>
+      <div class="d-flex justify-content-center flex-wrap gap-2">
+        <a href="{{ url_for('main.menu') }}" class="btn btn-outline-chocolate">Clear Filters</a>
+        <a href="{{ url_for('main.custom_order') }}" class="btn btn-chocolate">Request Custom Cake</a>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

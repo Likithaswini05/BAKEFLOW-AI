@@ -1,0 +1,131 @@
+"""Automated tests for OVENIQ redesign, owner dashboard charts, and production config."""
+
+import re
+from datetime import date, timedelta
+
+import pytest
+
+from app import create_app
+from app.extensions import db
+from app.models import Product
+from app.seed import seed_demo_data
+from config import ProductionConfig, normalize_database_url
+
+
+@pytest.fixture()
+def app():
+    """Create a seeded isolated test app."""
+    application = create_app("testing")
+    with application.app_context():
+        db.create_all()
+        seed_demo_data()
+    yield application
+    with application.app_context():
+        db.session.remove()
+        db.drop_all()
+
+
+@pytest.fixture()
+def client(app):
+    """Return a Flask test client."""
+    return app.test_client()
+
+
+def extract_csrf_token(html: str) -> str:
+    """Extract CSRF token from rendered form HTML."""
+    match = re.search(r'<input[^>]*name="csrf_token"[^>]*value="([^"]+)"', html)
+    assert match is not None
+    return match.group(1)
+
+
+def extract_submission_token(html: str) -> str:
+    """Extract hidden submission_token from order form HTML."""
+    match = re.search(
+        r'<input[^>]*name="submission_token"[^>]*value="([^"]+)"', html
+    )
+    assert match is not None
+    return match.group(1)
+
+
+def test_oveniq_branding_and_chat_widget_rendered(client):
+    """OVENIQ branding, tagline, and chat widget render across customer pages."""
+    resp = client.get("/")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert "OVEN" in html
+    assert "Intelligence Behind Every Order." in html
+    assert "Ask OVENIQ AI" in html
+    assert "OVENIQ AI Assistant" in html
+
+
+def test_owner_dashboard_renders_kpis_charts_and_recent_orders(client, app):
+    """Owner dashboard renders database-backed KPIs, Chart.js data, and Recent Orders table."""
+    with app.app_context():
+        product = Product.query.first()
+        pid = product.id
+
+    # Create a real customer order so recent_orders and status chart are populated
+    detail_html = client.get(f"/product/{pid}").get_data(as_text=True)
+    client.post(
+        f"/product/{pid}",
+        data={
+            "csrf_token": extract_csrf_token(detail_html),
+            "submission_token": extract_submission_token(detail_html),
+            "customer_name": "Priya Nair",
+            "phone": "+91 98450 11223",
+            "flavour": product.flavours_list[0] if product.flavours_list else "House Classic Flavour",
+            "size": product.sizes_list[0] if product.sizes_list else "Standard Size",
+            "quantity": "1",
+            "event_date": (date.today() + timedelta(days=4)).isoformat(),
+            "preferred_time": "16:00",
+            "order_type": "pickup",
+        },
+        follow_redirects=True,
+    )
+
+    # Register & sign in owner
+    reg_html = client.get("/owner/register").get_data(as_text=True)
+    client.post(
+        "/owner/register",
+        data={
+            "csrf_token": extract_csrf_token(reg_html),
+            "username": "oveniq_owner",
+            "email": "oveniq@example.com",
+            "password": "StrongPassword!2026",
+            "confirm_password": "StrongPassword!2026",
+        },
+        follow_redirects=False,
+    )
+    login_html = client.get("/owner/login").get_data(as_text=True)
+    dash_resp = client.post(
+        "/owner/login",
+        data={
+            "csrf_token": extract_csrf_token(login_html),
+            "identifier": "oveniq_owner",
+            "password": "StrongPassword!2026",
+        },
+        follow_redirects=True,
+    )
+    assert dash_resp.status_code == 200
+    html = dash_resp.get_data(as_text=True)
+    assert "Products by Category" in html
+    assert "Orders by Status" in html
+    assert "Recent Order Requests" in html
+    assert "Priya Nair" in html
+    assert "categoryChart" in html
+    assert "orderStatusChart" in html
+
+
+def test_production_config_and_database_url_normalization():
+    """ProductionConfig disables debug, enables secure cookies, and normalizes postgres:// URIs."""
+    assert ProductionConfig.DEBUG is False
+    assert ProductionConfig.SESSION_COOKIE_SECURE is True
+    assert ProductionConfig.REMEMBER_COOKIE_SECURE is True
+    assert ProductionConfig.PREFERRED_URL_SCHEME == "https"
+    assert (
+        normalize_database_url("postgres://user:pass@host:5432/db")
+        == "postgresql://user:pass@host:5432/db"
+    )
+    prod_app = create_app("production")
+    assert prod_app.config["DEBUG"] is False
+    assert prod_app.config["SESSION_COOKIE_SECURE"] is True

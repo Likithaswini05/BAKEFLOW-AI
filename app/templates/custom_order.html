@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}Custom Cake Order | {{ bakery.name }}{% endblock %}
+
+{% block content %}
+<section class="py-5">
+  <div class="container">
+    <div class="row g-5">
+      <div class="col-lg-5">
+        <span class="section-kicker">Bespoke Bakery Enquiry</span>
+        <h1 class="display-6 fw-bold text-chocolate mt-2 mb-3">
+          Custom Cake Order Request
+        </h1>
+        <p class="text-muted-brown mb-4">
+          Tell us about your occasion and cake design. Once submitted, your enquiry is saved in
+          our bakery queue as <strong>Pending Approval</strong>—pricing and final confirmation are
+          provided directly by our bakery owner after review.
+        </p>
+
+        <div class="hero-photo-frame mb-4">
+          <img
+            src="{{ url_for('static', filename='images/hero-cake.jpg') }}"
+            alt="Custom tiered celebration cake at {{ bakery.name }}"
+            class="img-fluid w-100 custom-banner-img"
+          />
+        </div>
+
+        <div class="contact-card p-4">
+          <h2 class="h6 fw-bold text-chocolate mb-3">What Happens Next?</h2>
+          <ul class="list-unstyled small text-muted-brown d-grid gap-2 mb-0">
+            <li><i class="bi bi-check2-circle me-2 text-chocolate" aria-hidden="true"></i>You receive a unique order reference immediately.</li>
+            <li><i class="bi bi-check2-circle me-2 text-chocolate" aria-hidden="true"></i>Your request stays <strong>Pending Approval</strong> until reviewed.</li>
+            <li><i class="bi bi-check2-circle me-2 text-chocolate" aria-hidden="true"></i>Use your reference and phone or email on <a href="{{ url_for('main.track_order') }}" class="link-chocolate fw-semibold">Track Order</a>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="col-lg-7">
+        <div class="contact-card p-4 p-md-5">
+          <h2 class="h4 fw-bold text-chocolate mb-4">Cake &amp; Contact Details</h2>
+
+          <form
+            method="post"
+            action="{{ url_for('main.custom_order') }}"
+            class="js-loading-form"
+            novalidate
+          >
+            {{ form.hidden_tag() }}
+
+            <div class="row g-3">
+              <div class="col-md-6">
+                {{ form.customer_name.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.customer_name(class="form-control", placeholder="Full name") }}
+                {% for err in form.customer_name.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6">
+                {{ form.phone.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.phone(class="form-control", placeholder="+1 555 010 2030") }}
+                {% for err in form.phone.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              <div class="col-12">
+                {{ form.email.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.email(class="form-control", placeholder="you@example.com") }}
+                {% for err in form.email.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              <div class="col-md-6">
+                {{ form.cake_type.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.cake_type(class="form-select") }}
+                {% for err in form.cake_type.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6">
+                {{ form.flavour.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.flavour(class="form-control", list="flavourSuggestions", placeholder="e.g. Dark Chocolate Ganache") }}
+                <datalist id="flavourSuggestions">
+                  <option value="Dark Chocolate Ganache"></option>
+                  <option value="Vanilla Strawberry Cream"></option>
+                  <option value="Salted Caramel Espresso"></option>
+                  <option value="Pistachio Rosewater"></option>
+                  <option value="Lemon Berry Chiffon"></option>
+                </datalist>
+                {% for err in form.flavour.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              <div class="col-md-6">
+                {{ form.size.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.size(class="form-control", list="sizeSuggestions", placeholder="e.g. 1.5 kg (Serves 12-15)") }}
+                <datalist id="sizeSuggestions">
+                  <option value="0.5 kg (Serves 4-6)"></option>
+                  <option value="1 kg (Serves 8-10)"></option>
+                  <option value="1.5 kg (Serves 12-15)"></option>
+                  <option value="2 kg Two-Tier (Serves 18-24)"></option>
+                </datalist>
+                {% for err in form.size.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6">
+                {{ form.cake_message.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.cake_message(class="form-control", placeholder="e.g. Happy Birthday Elena!") }}
+                {% for err in form.cake_message.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              <div class="col-12">
+                {{ form.design_description.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.design_description(class="form-control", rows="3", placeholder="Describe colours, frosting style, florals, or theme details") }}
+                {% for err in form.design_description.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              <div class="col-md-6">
+                {{ form.event_date.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.event_date(class="form-control", type="date") }}
+                {% for err in form.event_date.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6">
+                {{ form.preferred_time.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.preferred_time(class="form-control", placeholder="e.g. 3:30 PM") }}
+                {% for err in form.preferred_time.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              <div class="col-12">
+                {{ form.order_type.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.order_type(class="form-select js-order-type-select") }}
+                {% for err in form.order_type.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              <div class="col-12 js-delivery-address-group">
+                {{ form.delivery_address.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.delivery_address(class="form-control", rows="2", placeholder="Full delivery street address and instructions") }}
+                {% for err in form.delivery_address.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              <div class="col-12">
+                {{ form.special_instructions.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ form.special_instructions(class="form-control", rows="2", placeholder="Allergies, dietary preferences, or setup notes") }}
+                {% for err in form.special_instructions.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+              </div>
+
+              <div class="col-12 d-grid mt-3">
+                <button type="submit" class="btn btn-chocolate btn-lg js-submit-btn">
+                  Submit Custom Cake Request
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
