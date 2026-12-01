@@ -18,6 +18,7 @@ def configure_logging(app: Flask) -> None:
         level=log_level,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
+    app.logger.disabled = False
     app.logger.setLevel(log_level)
 
 
@@ -134,8 +135,9 @@ def create_app(config_name: str | None = None) -> Flask:
         return render_template("errors/404.html"), 404
 
     app.logger.info(
-        "OVENIQ initialized (env=%s, groq_configured=%s)",
+        "OVENIQ initialized (env=%s, groq_configured=%s, groq_model=%s)",
         env_name,
         bool((app.config.get("GROQ_API_KEY") or "").strip()),
+        (app.config.get("GROQ_MODEL") or "").strip() or "unset",
     )
     return app

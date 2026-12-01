@@ -1,10 +1,11 @@
 """Reusable Groq AI customer-support service grounded in live database records."""
 
 import os
+import re
 from typing import Any
 
 from flask import current_app
-from groq import APIConnectionError, APIError, APITimeoutError, Groq
+from groq import APIConnectionError, APIError, APITimeoutError, Groq, NotFoundError
 
 from app.models import BusinessSettings, Product, ProductCategory
 from app.services.nutrition import (
@@ -18,7 +19,8 @@ from app.utils.currency import format_inr
 
 PLACEHOLDER_KEYS = {"", "your_groq_api_key_here"}
 PLACEHOLDER_MODELS = {"", "your_supported_groq_model"}
-DEFAULT_FALLBACK_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_FALLBACK_MODEL = "openai/gpt-oss-120b"
+RETIRED_PUBLIC_MODELS = {"llama-3.3-70b-versatile", "llama-3.1-8b-instant"}
 
 
 class AIConfigurationError(RuntimeError):
@@ -263,6 +265,114 @@ def build_system_prompt(knowledge: dict[str, Any]) -> str:
     )
 
 
+def _extract_safe_groq_error(exc: APIError) -> tuple[Any, str, str, str]:
+    """Extract sanitized Groq error metadata without exposing API keys or customer data."""
+    status_code = getattr(exc, "status_code", "unknown")
+    body = getattr(exc, "body", None)
+    error_type = "unknown"
+    error_code = "unknown"
+    raw_msg = ""
+
+    if isinstance(body, dict):
+        err_obj = body.get("error") if isinstance(body.get("error"), dict) else body
+        error_type = str(err_obj.get("type") or "unknown")
+        error_code = str(err_obj.get("code") or "unknown")
+        raw_msg = str(err_obj.get("message") or "")
+    elif isinstance(body, str):
+        raw_msg = body
+
+    if not raw_msg:
+        raw_msg = str(getattr(exc, "message", "") or type(exc).__name__)
+
+    sanitized_msg = re.sub(r"gsk_[A-Za-z0-9_-]+", "[REDACTED_KEY]", raw_msg)
+    sanitized_msg = re.sub(
+        r"Bearer\s+[A-Za-z0-9._-]+", "Bearer [REDACTED]", sanitized_msg, flags=re.IGNORECASE
+    )
+    sanitized_msg = " ".join(sanitized_msg.split())[:200]
+    return status_code, error_type, error_code, sanitized_msg
+
+
+def _request_chat_completion(
+    client: Groq, model_name: str, messages: list[dict[str, str]]
+) -> str:
+    """Execute one Groq chat completion call using safe model-appropriate parameters."""
+    request_kwargs: dict[str, Any] = {
+        "model": model_name,
+        "messages": messages,
+        "temperature": 0.3,
+        "max_completion_tokens": 1500,
+    }
+    if model_name.startswith("openai/gpt-oss-"):
+        request_kwargs["extra_body"] = {"reasoning_effort": "low"}
+
+    completion = client.chat.completions.create(**request_kwargs)
+    return (completion.choices[0].message.content or "").strip()
+
+
+def _call_groq_with_fallback(
+    client: Groq, model: str, messages: list[dict[str, str]]
+) -> str:
+    """Call Groq chat completions, retrying once with DEFAULT_FALLBACK_MODEL on retired 404s."""
+    try:
+        return _request_chat_completion(client, model, messages)
+    except (APITimeoutError, APIConnectionError):
+        raise
+    except APIError as exc:
+        status_code, error_type, error_code, sanitized_msg = _extract_safe_groq_error(exc)
+        is_model_not_found = (
+            isinstance(exc, NotFoundError)
+            or status_code == 404
+            or error_code in {"model_not_found", "model_decommissioned"}
+        )
+        if (
+            is_model_not_found
+            and model in RETIRED_PUBLIC_MODELS
+            and model != DEFAULT_FALLBACK_MODEL
+        ):
+            current_app.logger.warning(
+                "Groq model '%s' failed (status=%s, type=%s, code=%s, msg=%s); retrying with fallback model '%s'.",
+                model,
+                status_code,
+                error_type,
+                error_code,
+                sanitized_msg,
+                DEFAULT_FALLBACK_MODEL,
+            )
+            try:
+                return _request_chat_completion(client, DEFAULT_FALLBACK_MODEL, messages)
+            except (APITimeoutError, APIConnectionError):
+                raise
+            except APIError as fallback_exc:
+                fb_status, fb_type, fb_code, fb_msg = _extract_safe_groq_error(fallback_exc)
+                current_app.logger.warning(
+                    "Groq fallback model '%s' failed (status=%s, type=%s, code=%s, msg=%s).",
+                    DEFAULT_FALLBACK_MODEL,
+                    fb_status,
+                    fb_type,
+                    fb_code,
+                    fb_msg,
+                )
+                raise AIServiceError(
+                    "The AI assistant's configured model is unavailable or unsupported. Please check GROQ_MODEL."
+                ) from fallback_exc
+
+        current_app.logger.warning(
+            "Groq API error (status=%s, model=%s, type=%s, code=%s, msg=%s).",
+            status_code,
+            model,
+            error_type,
+            error_code,
+            sanitized_msg,
+        )
+        if is_model_not_found:
+            raise AIServiceError(
+                "The AI assistant's configured model is unavailable or unsupported. Please check GROQ_MODEL."
+            ) from exc
+        raise AIServiceError(
+            "The AI assistant is temporarily unavailable. Please try again or use our Menu and Custom Cake pages."
+        ) from exc
+
+
 def generate_ai_reply(
     user_message: str,
     history_messages: list[dict[str, str]] | None = None,
@@ -290,16 +400,13 @@ def generate_ai_reply(
 
     try:
         client = Groq(api_key=api_key, timeout=timeout_seconds)
-        completion = client.chat.completions.create(
-            model=model,
-            messages=messages,
-            temperature=0.3,
-            max_tokens=500,
-        )
-        reply = (completion.choices[0].message.content or "").strip()
+        reply = _call_groq_with_fallback(client, model, messages)
+
         if not reply:
             raise AIServiceError("Received an empty response from the AI service.")
         return reply, knowledge
+    except AIServiceError:
+        raise
     except APITimeoutError as exc:
         current_app.logger.warning("Groq API request timed out.")
         raise AIServiceError(
@@ -309,11 +416,6 @@ def generate_ai_reply(
         current_app.logger.warning("Groq API connection error.")
         raise AIServiceError(
             "Could not reach the AI assistant right now. Please try again shortly."
-        ) from exc
-    except APIError as exc:
-        current_app.logger.warning("Groq API returned status %s.", getattr(exc, "status_code", "unknown"))
-        raise AIServiceError(
-            "The AI assistant is temporarily unavailable. Please try again or use our Menu and Custom Cake pages."
         ) from exc
     except Exception as exc:
         current_app.logger.warning("Unexpected AI service failure: %s", type(exc).__name__)

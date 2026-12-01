@@ -1,10 +1,13 @@
 """Stage 4 automated tests for the Groq-powered Website AI Customer Agent."""
 
+import logging
+import os
 import re
 from types import SimpleNamespace
 
+import httpx
 import pytest
-from groq import APITimeoutError
+from groq import APITimeoutError, NotFoundError
 
 from app import create_app
 from app.extensions import db
@@ -21,7 +24,7 @@ def app():
     chat_rate_limiter.reset()
     application = create_app("testing")
     application.config["GROQ_API_KEY"] = "test-groq-key-placeholder"
-    application.config["GROQ_MODEL"] = "llama-3.3-70b-versatile"
+    application.config["GROQ_MODEL"] = "openai/gpt-oss-120b"
     with application.app_context():
         db.create_all()
         seed_demo_data()
@@ -405,21 +408,21 @@ def test_runtime_groq_env_refresh_and_testing_isolation(monkeypatch):
     from app.services.ai_agent import _get_groq_api_key, get_configured_model, is_groq_configured
 
     monkeypatch.setenv("GROQ_API_KEY", "gsk_runtime_test_key_123456")
-    monkeypatch.setenv("GROQ_MODEL", "llama-3.1-8b-instant")
+    monkeypatch.setenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
     prod_app = create_app("production")
     assert prod_app.config["GROQ_API_KEY"] == "gsk_runtime_test_key_123456"
-    assert prod_app.config["GROQ_MODEL"] == "llama-3.1-8b-instant"
+    assert prod_app.config["GROQ_MODEL"] == "openai/gpt-oss-20b"
     with prod_app.app_context():
         assert is_groq_configured() is True
         assert _get_groq_api_key() == "gsk_runtime_test_key_123456"
-        assert get_configured_model() == "llama-3.1-8b-instant"
+        assert get_configured_model() == "openai/gpt-oss-20b"
 
         prod_app.config["GROQ_API_KEY"] = ""
         prod_app.config["GROQ_MODEL"] = ""
         assert _get_groq_api_key() == "gsk_runtime_test_key_123456"
         assert is_groq_configured() is True
-        assert get_configured_model() == "llama-3.1-8b-instant"
+        assert get_configured_model() == "openai/gpt-oss-20b"
 
     test_app = create_app("testing")
     assert test_app.config["TESTING"] is True
@@ -427,3 +430,125 @@ def test_runtime_groq_env_refresh_and_testing_isolation(monkeypatch):
     with test_app.app_context():
         assert _get_groq_api_key() == ""
         assert is_groq_configured() is False
+
+
+def test_default_model_and_successful_gpt_oss_completion(client, app, monkeypatch):
+    """Default configuration selects openai/gpt-oss-120b and sends supported chat parameters."""
+    from config import Config
+
+    assert Config.GROQ_MODEL in {"openai/gpt-oss-120b", os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")}
+
+    captured = {}
+    monkeypatch.setattr(
+        "app.services.ai_agent.Groq",
+        _mock_groq_factory(captured, reply_text="Our Velvet Cocoa Truffle Cake (Demo) is ₹1,250.00."),
+    )
+
+    csrf = extract_csrf_token(client.get("/").get_data(as_text=True))
+    resp = client.post(
+        "/api/chat",
+        json={"message": "What is the base price of Velvet Cocoa Truffle Cake?"},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert resp.status_code == 200
+    assert "₹1,250.00" in resp.get_json()["reply"]
+    assert captured["kwargs"]["model"] == "openai/gpt-oss-120b"
+    assert captured["kwargs"]["max_completion_tokens"] == 1500
+    assert captured["kwargs"]["extra_body"] == {"reasoning_effort": "low"}
+
+
+def test_invalid_model_404_logs_safely_without_exposing_secrets_and_returns_502(
+    client, app, monkeypatch, caplog
+):
+    """HTTP 404 model_not_found returns 502 and logs sanitized error metadata without API keys."""
+    app.config["GROQ_API_KEY"] = "gsk_live_secret_should_never_leak"
+    app.config["GROQ_MODEL"] = "invalid-nonexistent-model"
+
+    class NotFoundCompletions:
+        def create(self, **kwargs):
+            req = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+            resp = httpx.Response(404, request=req)
+            raise NotFoundError(
+                "Error code: 404 - model_not_found",
+                response=resp,
+                body={
+                    "error": {
+                        "message": "The model invalid-nonexistent-model does not exist (gsk_live_secret_should_never_leak).",
+                        "type": "invalid_request_error",
+                        "code": "model_not_found",
+                    }
+                },
+            )
+
+    class NotFoundGroq:
+        def __init__(self, api_key=None, timeout=None):
+            self.chat = SimpleNamespace(completions=NotFoundCompletions())
+
+    monkeypatch.setattr("app.services.ai_agent.Groq", NotFoundGroq)
+
+    csrf = extract_csrf_token(client.get("/").get_data(as_text=True))
+    with caplog.at_level(logging.WARNING):
+        resp = client.post(
+            "/api/chat",
+            json={"message": "SecretCustomerNote: chocolate cake?"},
+            headers={"X-CSRFToken": csrf},
+        )
+
+    assert resp.status_code == 502
+    body = resp.get_json()
+    assert "unavailable or unsupported" in body["error"].lower()
+    assert "GROQ_MODEL" in body["error"]
+    assert "gsk_live_secret_should_never_leak" not in body["error"]
+
+    combined_logs = "\n".join(record.getMessage() for record in caplog.records)
+    assert "status=404" in combined_logs
+    assert "code=model_not_found" in combined_logs
+    assert "gsk_live_secret_should_never_leak" not in combined_logs
+    assert "SecretCustomerNote" not in combined_logs
+
+
+def test_retired_model_404_falls_back_to_supported_default_model(client, app, monkeypatch):
+    """Retired legacy GROQ_MODEL automatically retries once with openai/gpt-oss-120b on 404."""
+    app.config["GROQ_MODEL"] = "llama-3.3-70b-versatile"
+    attempted_models = []
+
+    class FallbackCompletions:
+        def create(self, **kwargs):
+            attempted_models.append(kwargs["model"])
+            if kwargs["model"] == "llama-3.3-70b-versatile":
+                req = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+                resp = httpx.Response(404, request=req)
+                raise NotFoundError(
+                    "Error code: 404 - model_not_found",
+                    response=resp,
+                    body={
+                        "error": {
+                            "message": "The model llama-3.3-70b-versatile does not exist or you do not have access to it.",
+                            "type": "invalid_request_error",
+                            "code": "model_not_found",
+                        }
+                    },
+                )
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(content="We bake Fresh Strawberry cakes starting at ₹950.00.")
+                    )
+                ]
+            )
+
+    class FallbackGroq:
+        def __init__(self, api_key=None, timeout=None):
+            self.chat = SimpleNamespace(completions=FallbackCompletions())
+
+    monkeypatch.setattr("app.services.ai_agent.Groq", FallbackGroq)
+
+    csrf = extract_csrf_token(client.get("/").get_data(as_text=True))
+    resp = client.post(
+        "/api/chat",
+        json={"message": "Do you have strawberry cake?"},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert resp.status_code == 200
+    assert "₹950.00" in resp.get_json()["reply"]
+    assert attempted_models == ["llama-3.3-70b-versatile", "openai/gpt-oss-120b"]

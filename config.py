@@ -58,7 +58,7 @@ class Config:
 
     # Groq AI Assistant configuration
     GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
-    GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
+    GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b").strip()
     GROQ_TIMEOUT_SECONDS = int(os.environ.get("GROQ_TIMEOUT_SECONDS", "20"))
     CHAT_MAX_MESSAGE_LENGTH = 1000
     CHAT_RATE_LIMIT_MAX_REQUESTS = 15
@@ -96,7 +96,7 @@ class TestingConfig(Config):
     SECRET_KEY = "test-secret-key"
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     GROQ_API_KEY = ""
-    GROQ_MODEL = "llama-3.3-70b-versatile"
+    GROQ_MODEL = "openai/gpt-oss-120b"
 
 
 class ProductionConfig(Config):

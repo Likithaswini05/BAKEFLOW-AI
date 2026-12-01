@@ -32,7 +32,7 @@ DEFAULT_CURRENCY=INR
 # DATABASE_URL=postgresql://username:password@hostname:5432/oveniq_db
 
 GROQ_API_KEY=your_groq_api_key_here
-GROQ_MODEL=llama-3.3-70b-versatile
+GROQ_MODEL=openai/gpt-oss-120b
 GROQ_TIMEOUT_SECONDS=20
 ```
 
@@ -72,5 +72,5 @@ This repository includes a complete Render Blueprint in [render.yaml](render.yam
 2. Sign in to [Render Dashboard](https://dashboard.render.com/) and click **New + → Blueprint**.
 3. Connect your GitHub account and select `Likithaswini05/BAKEFLOW-AI`.
 4. Render will read `render.yaml` and create both `oveniq-db` (PostgreSQL) and `oveniq-web` (Web Service).
-5. When prompted (or under **Environment** for `oveniq-web`), enter your `GROQ_API_KEY` (and confirm `GROQ_MODEL=llama-3.3-70b-versatile`). `SECRET_KEY` and `DATABASE_URL` are generated/linked automatically.
+5. When prompted (or under **Environment** for `oveniq-web`), enter your `GROQ_API_KEY` (and confirm `GROQ_MODEL=openai/gpt-oss-120b`). `SECRET_KEY` and `DATABASE_URL` are generated/linked automatically.
 6. After the first deploy finishes, open `https://<your-service>.onrender.com/owner/register` to create your owner account, then verify `/`, `/menu`, `/custom-order`, `/track-order`, `/health`, and the floating **Ask OVENIQ AI** chat widget.
