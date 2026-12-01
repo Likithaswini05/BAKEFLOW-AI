@@ -63,7 +63,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Floating BakeFlow AI Chat Widget
+  // Floating OVENIQ AI Chat Widget
   const chatToggleBtn = document.getElementById("bakeflowChatToggle");
   const chatCloseBtn = document.getElementById("bakeflowChatCloseBtn");
   const chatNewBtn = document.getElementById("bakeflowChatNewBtn");
@@ -122,7 +122,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const resp = await fetch("/api/chat/history", {
           headers: { Accept: "application/json" },
         });
-        if (!resp.ok) return;
+        if (!resp.ok) {
+          showChatAlert("Unable to load previous chat history right now.");
+          return;
+        }
         const data = await resp.json();
         currentConversationId = data.conversation_id || null;
 
@@ -142,7 +145,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         historyLoaded = true;
       } catch (_err) {
-        // Keep welcome message usable if initial history check fails
+        showChatAlert("Could not reach the chat service. Please check your connection.");
       }
     };
 

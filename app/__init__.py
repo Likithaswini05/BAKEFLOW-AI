@@ -34,6 +34,14 @@ def create_app(config_name: str | None = None) -> Flask:
         if runtime_db_url:
             app.config["SQLALCHEMY_DATABASE_URI"] = runtime_db_url
 
+        runtime_groq_key = (os.environ.get("GROQ_API_KEY") or "").strip()
+        if runtime_groq_key:
+            app.config["GROQ_API_KEY"] = runtime_groq_key
+
+        runtime_groq_model = (os.environ.get("GROQ_MODEL") or "").strip()
+        if runtime_groq_model:
+            app.config["GROQ_MODEL"] = runtime_groq_model
+
     if env_name == "production":
         # Trust Render / reverse-proxy X-Forwarded-* headers for HTTPS & cookies
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
@@ -125,5 +133,9 @@ def create_app(config_name: str | None = None) -> Flask:
         app.logger.info("404 Not Found: %s", error)
         return render_template("errors/404.html"), 404
 
-    app.logger.info("BakeFlow AI initialized (env=%s)", env_name)
+    app.logger.info(
+        "OVENIQ initialized (env=%s, groq_configured=%s)",
+        env_name,
+        bool((app.config.get("GROQ_API_KEY") or "").strip()),
+    )
     return app

@@ -4,12 +4,14 @@ import re
 from types import SimpleNamespace
 
 import pytest
+from groq import APITimeoutError
 
 from app import create_app
 from app.extensions import db
-from app.models import BusinessSettings, Conversation, Message, Product
+from app.models import BusinessSettings, Conversation, Message, Product, User
 from app.seed import seed_demo_data
 from app.services.ai_agent import build_system_prompt, retrieve_bakery_knowledge
+from app.services.nutrition import verify_product_nutrition
 from app.services.rate_limit import chat_rate_limiter
 
 
@@ -121,7 +123,8 @@ def test_database_knowledge_retrieval_and_unavailable_product_handling(app):
         assert "₹1,250.00" in prompt
         assert "Currency: INR (₹)" in prompt
         assert "Currently Unavailable Products (DO NOT recommend as available):" in prompt
-        assert "Seasonal Spiced Pear Reserve (Demo) (Category: Custom Cakes (Demo)) — CURRENTLY UNAVAILABLE" in prompt
+        assert "Seasonal Spiced Pear Reserve (Demo) | Category: Custom Cakes (Demo)" in prompt
+        assert "CURRENTLY UNAVAILABLE" in prompt
 
         # Remove BusinessSettings to verify missing info is NOT invented
         BusinessSettings.query.delete()
@@ -269,3 +272,158 @@ def test_groq_api_errors_do_not_crash_app(client, monkeypatch):
     body = resp.get_json()
     assert "Unable to generate a response" in body["error"]
     assert "sensitive-token-check" not in body["error"]
+
+
+def test_ai_context_includes_verified_estimated_not_available_and_eggless_info(app):
+    """System prompt distinguishes VERIFIED, ESTIMATED, NOT_AVAILABLE, and recipe eggless/ingredients."""
+    with app.app_context():
+        owner = User(
+            username="audit_owner",
+            email="auditowner@example.com",
+            role="owner",
+            is_active=True,
+        )
+        owner.set_password("StrongPass!123")
+        db.session.add(owner)
+        db.session.flush()
+
+        # Verify one product (Velvet Cocoa Truffle Cake has seeded recipe with whole_eggs)
+        velvet = Product.query.filter_by(
+            name="Velvet Cocoa Truffle Cake (Demo)"
+        ).first()
+        verify_product_nutrition(product=velvet, owner_user=owner)
+
+        knowledge = retrieve_bakery_knowledge()
+        prompt = build_system_prompt(knowledge)
+
+        # VERIFIED status + verification date + ingredients + eggless info
+        assert "Verified by Bakery | Verified on:" in prompt
+        assert "Dark Chocolate (70% Cocoa)" in prompt
+        assert "Contains Whole Eggs (per saved recipe)" in prompt
+
+        # ESTIMATED status (Strawberry Vanilla Cloud)
+        assert "Estimated Nutrition" in prompt
+
+        # NOT_AVAILABLE status (Belgian Fudge Celebration Cake) + unconfigured eggless info
+        assert "Nutrition Information Not Available (do NOT fabricate calories, sugar, protein, or fat)" in prompt
+        assert "ask bakery owner to confirm if eggless option is available" in prompt
+
+        # Custom cake nutrition rule
+        assert "Custom Cake Nutrition Status: Nutrition Information Not Available" in prompt
+
+
+def test_multiturn_conversation_persistence_and_rate_limit(client, app, monkeypatch):
+    """Conversation history persists across turns and rate limit returns 429 cleanly."""
+    captured_calls = []
+
+    class MultiTurnCompletions:
+        def create(self, **kwargs):
+            captured_calls.append(kwargs["messages"])
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(content=f"Reply #{len(captured_calls)}")
+                    )
+                ]
+            )
+
+    class MultiTurnGroq:
+        def __init__(self, api_key=None, timeout=None):
+            self.chat = SimpleNamespace(completions=MultiTurnCompletions())
+
+    monkeypatch.setattr("app.services.ai_agent.Groq", MultiTurnGroq)
+    app.config["CHAT_RATE_LIMIT_MAX_REQUESTS"] = 2
+
+    csrf = extract_csrf_token(client.get("/").get_data(as_text=True))
+
+    r1 = client.post(
+        "/api/chat",
+        json={"message": "What flavours do you have?"},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert r1.status_code == 200
+    conv_id = r1.get_json()["conversation_id"]
+
+    r2 = client.post(
+        "/api/chat",
+        json={"message": "Is it eggless?", "conversation_id": conv_id},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert r2.status_code == 200
+    assert r2.get_json()["reply"] == "Reply #2"
+
+    # Second call to Groq includes Turn 1 user + assistant messages before Turn 2
+    second_call_msgs = captured_calls[1]
+    assert {"role": "user", "content": "What flavours do you have?"} in second_call_msgs
+    assert {"role": "assistant", "content": "Reply #1"} in second_call_msgs
+
+    # History endpoint returns all 4 turns in order
+    hist = client.get("/api/chat/history").get_json()
+    assert len(hist["messages"]) == 4
+
+    # 3rd request within window hits rate limit (429)
+    r3 = client.post(
+        "/api/chat",
+        json={"message": "One more question", "conversation_id": conv_id},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert r3.status_code == 429
+    assert "too quickly" in r3.get_json()["error"].lower()
+
+
+def test_groq_timeout_returns_friendly_502_and_widget_controls_present(client, monkeypatch):
+    """APITimeoutError returns friendly 502; widget has loading & alert elements."""
+
+    class TimeoutCompletions:
+        def create(self, **kwargs):
+            raise APITimeoutError(request=None)
+
+    class TimeoutGroq:
+        def __init__(self, api_key=None, timeout=None):
+            self.chat = SimpleNamespace(completions=TimeoutCompletions())
+
+    monkeypatch.setattr("app.services.ai_agent.Groq", TimeoutGroq)
+
+    home_html = client.get("/").get_data(as_text=True)
+    assert "bakeflowChatLoading" in home_html
+    assert "bakeflowChatAlert" in home_html
+    assert "bakeflowChatNewBtn" in home_html
+
+    csrf = extract_csrf_token(home_html)
+    resp = client.post(
+        "/api/chat",
+        json={"message": "Tell me about calories"},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert resp.status_code == 502
+    assert "took too long" in resp.get_json()["error"].lower()
+
+
+def test_runtime_groq_env_refresh_and_testing_isolation(monkeypatch):
+    """Non-testing apps refresh GROQ settings from os.environ while TestingConfig stays isolated."""
+    from app import create_app
+    from app.services.ai_agent import _get_groq_api_key, get_configured_model, is_groq_configured
+
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_runtime_test_key_123456")
+    monkeypatch.setenv("GROQ_MODEL", "llama-3.1-8b-instant")
+
+    prod_app = create_app("production")
+    assert prod_app.config["GROQ_API_KEY"] == "gsk_runtime_test_key_123456"
+    assert prod_app.config["GROQ_MODEL"] == "llama-3.1-8b-instant"
+    with prod_app.app_context():
+        assert is_groq_configured() is True
+        assert _get_groq_api_key() == "gsk_runtime_test_key_123456"
+        assert get_configured_model() == "llama-3.1-8b-instant"
+
+        prod_app.config["GROQ_API_KEY"] = ""
+        prod_app.config["GROQ_MODEL"] = ""
+        assert _get_groq_api_key() == "gsk_runtime_test_key_123456"
+        assert is_groq_configured() is True
+        assert get_configured_model() == "llama-3.1-8b-instant"
+
+    test_app = create_app("testing")
+    assert test_app.config["TESTING"] is True
+    assert test_app.config["GROQ_API_KEY"] == ""
+    with test_app.app_context():
+        assert _get_groq_api_key() == ""
+        assert is_groq_configured() is False

@@ -1,5 +1,6 @@
 """Reusable Groq AI customer-support service grounded in live database records."""
 
+import os
 from typing import Any
 
 from flask import current_app
@@ -11,6 +12,7 @@ from app.services.nutrition import (
     STATUS_NOT_AVAILABLE,
     STATUS_VERIFIED,
     get_nutrition_badge_meta,
+    parse_recipe_ingredients,
 )
 from app.utils.currency import format_inr
 
@@ -27,15 +29,26 @@ class AIServiceError(RuntimeError):
     """Raised when the Groq API call fails or times out."""
 
 
+def _get_groq_api_key() -> str:
+    """Retrieve GROQ_API_KEY from app config with safe non-test os.environ fallback."""
+    api_key = (current_app.config.get("GROQ_API_KEY") or "").strip()
+    if not api_key and not current_app.config.get("TESTING"):
+        api_key = (os.environ.get("GROQ_API_KEY") or "").strip()
+    return api_key
+
+
 def is_groq_configured() -> bool:
     """Return True when a non-placeholder GROQ_API_KEY is configured."""
-    api_key = (current_app.config.get("GROQ_API_KEY") or "").strip()
-    return api_key not in PLACEHOLDER_KEYS
+    return _get_groq_api_key() not in PLACEHOLDER_KEYS
 
 
 def get_configured_model() -> str:
     """Return the configured Groq model name or a safe default."""
     model = (current_app.config.get("GROQ_MODEL") or "").strip()
+    if (not model or model in PLACEHOLDER_MODELS) and not current_app.config.get("TESTING"):
+        env_model = (os.environ.get("GROQ_MODEL") or "").strip()
+        if env_model:
+            model = env_model
     if model in PLACEHOLDER_MODELS:
         return DEFAULT_FALLBACK_MODEL
     return model
@@ -107,6 +120,22 @@ def retrieve_bakery_knowledge() -> dict[str, Any]:
                 "Nutrition Information Not Available (do NOT fabricate calories, sugar, protein, or fat)"
             )
 
+        parsed_ingredients = parse_recipe_ingredients(prod.recipe_ingredients_json)
+        if parsed_ingredients:
+            ing_names = [item["label"] for item in parsed_ingredients]
+            has_eggs = any(item["ingredient"] == "whole_eggs" for item in parsed_ingredients)
+            ingredients_summary = ", ".join(ing_names)
+            eggless_summary = (
+                "Contains Whole Eggs (per saved recipe)"
+                if has_eggs
+                else "No eggs listed in saved recipe (customer should confirm eggless preparation & cross-contact with bakery owner)"
+            )
+        else:
+            ingredients_summary = "Not configured in database (ask bakery owner to confirm)"
+            eggless_summary = (
+                "Not configured in database (ask bakery owner to confirm if eggless option is available)"
+            )
+
         entry = {
             "id": prod.id,
             "name": prod.name,
@@ -118,6 +147,8 @@ def retrieve_bakery_knowledge() -> dict[str, Any]:
             "is_customizable": bool(prod.is_customizable),
             "nutrition_status": prod.nutrition_status,
             "nutrition_summary": nutrition_summary,
+            "ingredients_summary": ingredients_summary,
+            "eggless_summary": eggless_summary,
             "url": f"/product/{prod.id}",
         }
         if prod.is_available:
@@ -169,6 +200,8 @@ def format_bakery_context_for_prompt(knowledge: dict[str, Any]) -> str:
         "- Customer full name, phone number (optional email)",
         "- Cake type, preferred flavour, weight/size, design description, optional cake message",
         "- Required date, preferred time, pickup or delivery (plus delivery address if delivery)",
+        "- Custom Cake Nutrition Status: Nutrition Information Not Available until the bakery owner reviews the custom recipe (customers can check the nutrition review box on /custom-order).",
+        "- Custom Cake Eggless / Dietary Options: Confirm directly with the bakery owner via Additional Instructions on /custom-order.",
         "",
         "Active Categories:",
     ]
@@ -187,6 +220,8 @@ def format_bakery_context_for_prompt(knowledge: dict[str, Any]) -> str:
                 f"- {prod['name']} | Category: {prod['category']} | Base Price: {prod['price']} "
                 f"| Flavours: {', '.join(prod['flavours'])} | Sizes: {', '.join(prod['sizes'])} "
                 f"| Customizable: {'Yes' if prod['is_customizable'] else 'No'} "
+                f"| Ingredients: {prod['ingredients_summary']} "
+                f"| Eggless Info: {prod['eggless_summary']} "
                 f"| Nutrition: {prod['nutrition_summary']} "
                 f"| Page: {prod['url']} | Details: {prod['description']}"
             )
@@ -197,7 +232,10 @@ def format_bakery_context_for_prompt(knowledge: dict[str, Any]) -> str:
     lines.append("Currently Unavailable Products (DO NOT recommend as available):")
     if knowledge["unavailable_products"]:
         for prod in knowledge["unavailable_products"]:
-            lines.append(f"- {prod['name']} (Category: {prod['category']}) — CURRENTLY UNAVAILABLE")
+            lines.append(
+                f"- {prod['name']} | Category: {prod['category']} | Base Price: {prod['price']} "
+                f"| Nutrition: {prod['nutrition_summary']} — CURRENTLY UNAVAILABLE"
+            )
     else:
         lines.append("- None")
 
@@ -235,7 +273,7 @@ def generate_ai_reply(
             "The AI assistant is not configured yet because GROQ_API_KEY is missing."
         )
 
-    api_key = current_app.config["GROQ_API_KEY"]
+    api_key = _get_groq_api_key()
     model = get_configured_model()
     timeout_seconds = int(current_app.config.get("GROQ_TIMEOUT_SECONDS", 20))
 
