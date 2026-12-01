@@ -116,16 +116,31 @@ def test_owner_dashboard_renders_kpis_charts_and_recent_orders(client, app):
     assert "orderStatusChart" in html
 
 
-def test_production_config_and_database_url_normalization():
-    """ProductionConfig disables debug, enables secure cookies, and normalizes postgres:// URIs."""
+def test_production_config_and_database_url_normalization(monkeypatch):
+    """ProductionConfig disables debug, enables secure cookies, and normalizes PostgreSQL URIs to psycopg2."""
     assert ProductionConfig.DEBUG is False
     assert ProductionConfig.SESSION_COOKIE_SECURE is True
     assert ProductionConfig.REMEMBER_COOKIE_SECURE is True
     assert ProductionConfig.PREFERRED_URL_SCHEME == "https"
-    assert (
-        normalize_database_url("postgres://user:pass@host:5432/db")
-        == "postgresql://user:pass@host:5432/db"
-    )
+
+    expected = "postgresql+psycopg2://user:pass@host:5432/db"
+    assert normalize_database_url("postgres://user:pass@host:5432/db") == expected
+    assert normalize_database_url("postgresql://user:pass@host:5432/db") == expected
+    assert normalize_database_url("postgresql+psycopg://user:pass@host:5432/db") == expected
+    assert normalize_database_url("postgresql+psycopg2://user:pass@host:5432/db") == expected
+    assert normalize_database_url("") is None
+    assert normalize_database_url(None) is None
+
+    monkeypatch.setenv("DATABASE_URL", "postgres://testuser:testpass@localhost:5432/oveniq_test")
     prod_app = create_app("production")
     assert prod_app.config["DEBUG"] is False
+    assert prod_app.config["SESSION_COOKIE_SECURE"] is True
+    assert (
+        prod_app.config["SQLALCHEMY_DATABASE_URI"]
+        == "postgresql+psycopg2://testuser:testpass@localhost:5432/oveniq_test"
+    )
+    with prod_app.app_context():
+        assert db.engine.dialect.name == "postgresql"
+        assert db.engine.dialect.driver == "psycopg2"
+        assert "db" in prod_app.cli.commands
     assert prod_app.config["SESSION_COOKIE_SECURE"] is True

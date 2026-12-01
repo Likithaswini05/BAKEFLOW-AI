@@ -8,7 +8,7 @@ from flask import Flask, render_template
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.extensions import csrf, db, login_manager, migrate
-from config import CONFIG_MAP, Config
+from config import CONFIG_MAP, Config, normalize_database_url
 
 
 def configure_logging(app: Flask) -> None:
@@ -28,6 +28,11 @@ def create_app(config_name: str | None = None) -> Flask:
     env_name = config_name or os.environ.get("FLASK_ENV", "development")
     config_cls = CONFIG_MAP.get(env_name, Config)
     app.config.from_object(config_cls)
+
+    if not app.config.get("TESTING"):
+        runtime_db_url = normalize_database_url(os.environ.get("DATABASE_URL"))
+        if runtime_db_url:
+            app.config["SQLALCHEMY_DATABASE_URI"] = runtime_db_url
 
     if env_name == "production":
         # Trust Render / reverse-proxy X-Forwarded-* headers for HTTPS & cookies

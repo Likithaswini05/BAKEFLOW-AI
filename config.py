@@ -11,10 +11,23 @@ load_dotenv(BASE_DIR / ".env")
 
 
 def normalize_database_url(url: str | None) -> str | None:
-    """Convert legacy postgres:// URIs to postgresql:// for SQLAlchemy 2.x."""
-    if url and url.startswith("postgres://"):
-        return url.replace("postgres://", "postgresql://", 1)
-    return url
+    """Normalize PostgreSQL URLs to explicitly use the installed psycopg2 driver.
+
+    SQLAlchemy 2.1 defaults bare ``postgresql://`` URLs to ``psycopg`` (v3),
+    whereas this project uses ``psycopg2-binary``. Converting ``postgres://``,
+    ``postgresql://``, and ``postgresql+psycopg://`` to
+    ``postgresql+psycopg2://`` prevents ``ModuleNotFoundError: No module named 'psycopg'``.
+    """
+    if not url:
+        return None
+    cleaned = url.strip()
+    if not cleaned:
+        return None
+
+    for prefix in ("postgres://", "postgresql://", "postgresql+psycopg://"):
+        if cleaned.startswith(prefix):
+            return "postgresql+psycopg2://" + cleaned[len(prefix) :]
+    return cleaned
 
 
 class Config:
