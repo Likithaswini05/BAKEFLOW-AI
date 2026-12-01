@@ -206,7 +206,7 @@ def test_stage3_migration_postgresql_boolean_defaults_and_roundtrip(monkeypatch)
             command.upgrade(cfg, "head")
             with eng.connect() as conn:
                 rev = conn.execute(text("SELECT version_num FROM alembic_version")).fetchone()
-                assert rev[0] == "40ff326bbc6d"
+                assert rev[0] == "93503889978a"
             eng.dispose()
             db.engine.dispose()
     finally:

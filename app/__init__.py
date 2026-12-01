@@ -61,12 +61,14 @@ def create_app(config_name: str | None = None) -> Flask:
     from app.api import chat_api_bp
     from app.owner import owner_bp
     from app.routes import main_bp
+    from app.services.nutrition import get_nutrition_badge_meta
     from app.utils.currency import format_inr
 
     app.register_blueprint(main_bp)
     app.register_blueprint(owner_bp)
     app.register_blueprint(chat_api_bp)
     app.jinja_env.filters["inr"] = format_inr
+    app.jinja_env.globals["nutrition_badge"] = get_nutrition_badge_meta
 
     @app.cli.command("seed-db")
     def seed_db_command():

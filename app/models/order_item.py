@@ -36,8 +36,29 @@ class OrderItem(db.Model):
     cake_message = db.Column(db.String(200), nullable=True)
     customization_notes = db.Column(db.Text, nullable=True)
 
+    # Nutrition snapshot / status for standard & customized cake items
+    nutrition_status = db.Column(
+        db.String(20),
+        nullable=False,
+        default="NOT_AVAILABLE",
+        server_default="NOT_AVAILABLE",
+        index=True,
+    )
+    calories_per_serving = db.Column(db.Numeric(8, 2), nullable=True)
+    sugar_g_per_serving = db.Column(db.Numeric(8, 2), nullable=True)
+    protein_g_per_serving = db.Column(db.Numeric(8, 2), nullable=True)
+    fat_g_per_serving = db.Column(db.Numeric(8, 2), nullable=True)
+    nutrition_verified_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    nutrition_notes = db.Column(db.Text, nullable=True)
+
     order = db.relationship("Order", back_populates="items")
     product = db.relationship("Product", back_populates="order_items")
+    nutrition_history = db.relationship(
+        "NutritionVerificationHistory",
+        back_populates="order_item",
+        lazy="dynamic",
+        cascade="all, delete-orphan",
+    )
 
     def __repr__(self) -> str:
         return f"<OrderItem order={self.order_id} qty={self.quantity} subtotal={self.subtotal}>"

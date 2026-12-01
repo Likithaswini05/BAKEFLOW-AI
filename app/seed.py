@@ -4,6 +4,10 @@ from decimal import Decimal
 
 from app.extensions import db
 from app.models import BusinessSettings, Product, ProductCategory
+from app.services.nutrition import (
+    STATUS_NOT_AVAILABLE,
+    update_product_recipe_and_nutrition,
+)
 
 DEMO_CATEGORIES = [
     {
@@ -216,6 +220,10 @@ def seed_demo_data() -> dict[str, int]:
     created_counts = {"business_settings": 0, "categories": 0, "products": 0}
 
     settings = BusinessSettings.query.first()
+    if settings is not None and settings.business_name != "BakeFlow Demo Bakery":
+        # Preserve real production bakery configuration and catalog without seeding demo rows
+        return created_counts
+
     if settings is None:
         settings = BusinessSettings(
             business_name="BakeFlow Demo Bakery",
@@ -233,10 +241,10 @@ def seed_demo_data() -> dict[str, int]:
     elif settings.currency == "USD":
         settings.currency = "INR"
 
-    category_map: dict[str, ProductCategory] = {}
-    for cat_data in DEMO_CATEGORIES:
-        category = ProductCategory.query.filter_by(name=cat_data["name"]).first()
-        if category is None:
+    # Only seed demo categories/products when the catalog is empty (initial setup)
+    if ProductCategory.query.count() == 0 and Product.query.count() == 0:
+        category_map: dict[str, ProductCategory] = {}
+        for cat_data in DEMO_CATEGORIES:
             category = ProductCategory(
                 name=cat_data["name"],
                 description=cat_data["description"],
@@ -245,14 +253,10 @@ def seed_demo_data() -> dict[str, int]:
             db.session.add(category)
             db.session.flush()
             created_counts["categories"] += 1
-        category_map[cat_data["name"]] = category
+            category_map[cat_data["name"]] = category
 
-    for prod_data in DEMO_PRODUCTS:
-        category = category_map[prod_data["category"]]
-        existing = Product.query.filter_by(
-            category_id=category.id, name=prod_data["name"]
-        ).first()
-        if existing is None:
+        for prod_data in DEMO_PRODUCTS:
+            category = category_map[prod_data["category"]]
             product = Product(
                 name=prod_data["name"],
                 description=prod_data["description"],
@@ -268,7 +272,7 @@ def seed_demo_data() -> dict[str, int]:
             db.session.add(product)
             created_counts["products"] += 1
 
-    # Safely backfill Stage 3 metadata & upgrade old placeholder USD prices to INR
+    # Safely backfill Stage 3 metadata & upgrade old placeholder USD prices to INR on demo rows only
     for prod_name, meta in LEGACY_PRODUCT_UPDATES.items():
         for prod in Product.query.filter_by(name=prod_name).all():
             if meta.get("image_url") and (
@@ -289,4 +293,48 @@ def seed_demo_data() -> dict[str, int]:
                 prod.base_price = meta["inr_price"]
 
     db.session.commit()
+
+    # Seed sample calculated (ESTIMATED, never auto-VERIFIED) recipes ONLY on initial product creation
+    if created_counts["products"] > 0:
+        sample_recipes = {
+            "Velvet Cocoa Truffle Cake (Demo)": {
+                "servings_count": 10,
+                "serving_size_label": "1 slice (100 g)",
+                "ingredients": [
+                    {"ingredient": "all_purpose_flour", "grams": 220},
+                    {"ingredient": "dark_chocolate_70", "grams": 240},
+                    {"ingredient": "unsalted_butter", "grams": 160},
+                    {"ingredient": "granulated_sugar", "grams": 180},
+                    {"ingredient": "whole_eggs", "grams": 200},
+                    {"ingredient": "heavy_cream", "grams": 180},
+                ],
+            },
+            "Strawberry Vanilla Cloud (Demo)": {
+                "servings_count": 10,
+                "serving_size_label": "1 slice (100 g)",
+                "ingredients": [
+                    {"ingredient": "all_purpose_flour", "grams": 200},
+                    {"ingredient": "granulated_sugar", "grams": 150},
+                    {"ingredient": "whole_eggs", "grams": 180},
+                    {"ingredient": "mascarpone_cheese", "grams": 220},
+                    {"ingredient": "heavy_cream", "grams": 160},
+                    {"ingredient": "fresh_strawberries", "grams": 250},
+                ],
+            },
+        }
+        for prod_name, recipe in sample_recipes.items():
+            for prod in Product.query.filter_by(name=prod_name).all():
+                if (
+                    prod.nutrition_status == STATUS_NOT_AVAILABLE
+                    and not prod.recipe_ingredients_json
+                ):
+                    update_product_recipe_and_nutrition(
+                        product=prod,
+                        ingredients=recipe["ingredients"],
+                        servings_count=recipe["servings_count"],
+                        serving_size_label=recipe["serving_size_label"],
+                        changed_by="demo_seed",
+                        reason="Initial fictional demo recipe estimate.",
+                    )
+
     return created_counts

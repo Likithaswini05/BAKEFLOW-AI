@@ -10,11 +10,13 @@ from app.extensions import db
 from app.models import (
     BusinessSettings,
     Customer,
+    Notification,
     Order,
     OrderItem,
     OrderStatusHistory,
     Product,
 )
+from app.services.nutrition import snapshot_product_nutrition_to_order_item
 
 
 def normalize_phone_digits(phone: str | None) -> str:
@@ -133,6 +135,7 @@ def create_catalog_order(
             cake_message=(cake_message or "").strip() or None,
             customization_notes=(special_instructions or "").strip() or None,
         )
+        snapshot_product_nutrition_to_order_item(product, item, is_customized=False)
         history = OrderStatusHistory(
             order_id=order.id,
             previous_status=None,
@@ -164,6 +167,7 @@ def create_custom_cake_order(
     delivery_address: str | None,
     special_instructions: str | None,
     submission_token: str,
+    request_nutrition_info: bool = False,
 ) -> tuple[Order, bool]:
     """Save a custom cake enquiry as PENDING_APPROVAL without inventing a price.
 
@@ -206,6 +210,7 @@ def create_custom_cake_order(
             cake_message=(cake_message or "").strip() or None,
             customization_notes=(special_instructions or "").strip() or None,
         )
+        snapshot_product_nutrition_to_order_item(None, item, is_customized=True)
         history = OrderStatusHistory(
             order_id=order.id,
             previous_status=None,
@@ -214,6 +219,19 @@ def create_custom_cake_order(
             note="Custom cake request submitted; quotation and approval pending owner review.",
         )
         db.session.add_all([item, history])
+        if request_nutrition_info:
+            db.session.add(
+                Notification(
+                    customer_id=customer.id,
+                    order_id=order.id,
+                    channel="website",
+                    message=(
+                        f"Nutrition info request for custom cake order {order.order_number} "
+                        f"from {customer.name} ({customer.phone})."
+                    ),
+                    status="PENDING",
+                )
+            )
         db.session.commit()
         return order, False
     except Exception:

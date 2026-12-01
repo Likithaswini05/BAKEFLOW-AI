@@ -135,6 +135,26 @@
                 {% for err in form.special_instructions.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
               </div>
 
+              <div class="col-12">
+                <div class="p-3 rounded-3 bg-light border">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <span class="small fw-semibold text-chocolate">Custom Cake Nutrition Summary</span>
+                    <span class="badge bg-secondary-subtle text-secondary rounded-pill">
+                      <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Nutrition Information Not Available
+                    </span>
+                  </div>
+                  <p class="small text-muted-brown mb-2">
+                    Because custom cakes use bespoke fillings, frostings, and decorations, nutrition
+                    details are marked <strong>Nutrition Information Not Available</strong> until our
+                    bakery owner reviews your recipe.
+                  </p>
+                  <div class="form-check">
+                    {{ form.request_nutrition_info(class="form-check-input") }}
+                    {{ form.request_nutrition_info.label(class="form-check-label small text-chocolate") }}
+                  </div>
+                </div>
+              </div>
+
               <div class="col-12 d-grid mt-3">
                 <button type="submit" class="btn btn-chocolate btn-lg js-submit-btn">
                   Submit Custom Cake Request

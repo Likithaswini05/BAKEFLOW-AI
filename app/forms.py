@@ -5,6 +5,7 @@ from datetime import date
 
 from flask_wtf import FlaskForm
 from wtforms import (
+    BooleanField,
     DateField,
     HiddenField,
     IntegerField,
@@ -210,7 +211,31 @@ class CustomCakeOrderForm(FlaskForm):
         "Additional Instructions (Optional)",
         validators=[Optional(), Length(max=1000)],
     )
+    request_nutrition_info = BooleanField(
+        "Request owner nutrition summary / ingredient review for this custom cake"
+    )
     submit = SubmitField("Submit Custom Cake Request")
+
+
+class NutritionRequestForm(FlaskForm):
+    """Customer request form for missing nutrition details on a product."""
+
+    requester_name = StringField(
+        "Your Name",
+        validators=[DataRequired(message="Please enter your name."), Length(min=2, max=120)],
+    )
+    requester_contact = StringField(
+        "Phone or Email",
+        validators=[
+            DataRequired(message="Please enter a phone number or email so the bakery can reply."),
+            Length(min=4, max=120),
+        ],
+    )
+    notes = TextAreaField(
+        "Specific Questions (Optional)",
+        validators=[Optional(), Length(max=500)],
+    )
+    submit_nutrition_request = SubmitField("Request Nutrition Info")
 
 
 class OrderTrackingForm(FlaskForm):

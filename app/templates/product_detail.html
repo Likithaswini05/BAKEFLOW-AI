@@ -74,6 +74,90 @@
             {% endif %}
           </div>
         </div>
+
+        <!-- Nutrition Verification Status Card -->
+        <div class="contact-card p-4 mt-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h5 fw-bold text-chocolate mb-0">Nutrition Information</h2>
+            {% set nutrition_status = product.nutrition_status %}
+            {% include "partials/_nutrition_badge.html" %}
+          </div>
+
+          {% if product.nutrition_status in ['VERIFIED', 'ESTIMATED'] and product.calories_per_serving is not none %}
+          <div class="small text-muted-brown mb-3">
+            Per serving{% if product.serving_size_label %} ({{ product.serving_size_label }}){% endif %}:
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6 col-sm-3">
+              <div class="p-2 rounded-3 bg-light text-center">
+                <div class="small text-muted-brown">Calories</div>
+                <div class="fw-bold text-chocolate">{{ "%.1f"|format(product.calories_per_serving) }} kcal</div>
+              </div>
+            </div>
+            <div class="col-6 col-sm-3">
+              <div class="p-2 rounded-3 bg-light text-center">
+                <div class="small text-muted-brown">Sugar</div>
+                <div class="fw-bold text-chocolate">{{ "%.1f"|format(product.sugar_g_per_serving) }} g</div>
+              </div>
+            </div>
+            <div class="col-6 col-sm-3">
+              <div class="p-2 rounded-3 bg-light text-center">
+                <div class="small text-muted-brown">Protein</div>
+                <div class="fw-bold text-chocolate">{{ "%.1f"|format(product.protein_g_per_serving) }} g</div>
+              </div>
+            </div>
+            <div class="col-6 col-sm-3">
+              <div class="p-2 rounded-3 bg-light text-center">
+                <div class="small text-muted-brown">Fat</div>
+                <div class="fw-bold text-chocolate">{{ "%.1f"|format(product.fat_g_per_serving) }} g</div>
+              </div>
+            </div>
+          </div>
+
+          {% if product.nutrition_status == 'VERIFIED' %}
+          <p class="small text-success mb-0">
+            <i class="bi bi-patch-check-fill me-1" aria-hidden="true"></i>
+            Verified by Bakery{% if product.nutrition_verified_at %} on {{ product.nutrition_verified_at.strftime('%Y-%m-%d') }}{% endif %}.
+          </p>
+          {% else %}
+          <p class="small text-muted-brown mb-0">
+            <i class="bi bi-info-circle me-1 text-warning" aria-hidden="true"></i>
+            <strong>Estimated Nutrition:</strong> Calculated from available recipe ingredient
+            quantities. Values may vary based on preparation and serving size.
+          </p>
+          {% endif %}
+          {% else %}
+          <p class="small text-muted-brown mb-3">
+            Nutrition details for this item are not available yet. We never display unverified
+            or fabricated nutrition figures. You can request this information directly from the
+            bakery owner below:
+          </p>
+          <form
+            method="post"
+            action="{{ url_for('main.request_product_nutrition', product_id=product.id) }}"
+            class="border-top border-cream pt-3"
+          >
+            {{ nutrition_form.hidden_tag() }}
+            <div class="row g-2">
+              <div class="col-sm-6">
+                {{ nutrition_form.requester_name.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ nutrition_form.requester_name(class="form-control form-control-sm", placeholder="Your name") }}
+              </div>
+              <div class="col-sm-6">
+                {{ nutrition_form.requester_contact.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ nutrition_form.requester_contact(class="form-control form-control-sm", placeholder="Phone or email") }}
+              </div>
+              <div class="col-12">
+                {{ nutrition_form.notes.label(class="form-label small fw-semibold text-chocolate") }}
+                {{ nutrition_form.notes(class="form-control form-control-sm", rows="2", placeholder="Allergen or nutrition question (optional)") }}
+              </div>
+              <div class="col-12">
+                {{ nutrition_form.submit_nutrition_request(class="btn btn-sm btn-outline-chocolate") }}
+              </div>
+            </div>
+          </form>
+          {% endif %}
+        </div>
       </div>
 
       <div class="col-lg-6">

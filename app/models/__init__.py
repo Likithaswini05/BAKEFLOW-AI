@@ -5,6 +5,7 @@ from app.models.conversation import Conversation
 from app.models.customer import Customer
 from app.models.message import Message
 from app.models.notification import Notification
+from app.models.nutrition_verification_history import NutritionVerificationHistory
 from app.models.order import Order, generate_order_number
 from app.models.order_item import OrderItem
 from app.models.order_status_history import OrderStatusHistory
@@ -18,6 +19,7 @@ __all__ = [
     "Customer",
     "Message",
     "Notification",
+    "NutritionVerificationHistory",
     "Order",
     "OrderItem",
     "OrderStatusHistory",

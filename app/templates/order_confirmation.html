@@ -69,6 +69,20 @@
                     {% if item.design_description %}
                     <div class="fw-normal text-muted-brown">Design: {{ item.design_description }}</div>
                     {% endif %}
+                    <div class="mt-1">
+                      {% set nutrition_status = item.nutrition_status %}
+                      {% include "partials/_nutrition_badge.html" %}
+                      {% if item.nutrition_status in ['VERIFIED', 'ESTIMATED'] and item.calories_per_serving is not none %}
+                      <span class="fw-normal text-muted-brown ms-1">
+                        {{ "%.1f"|format(item.calories_per_serving) }} kcal / serving
+                        {% if item.nutrition_status == 'VERIFIED' and item.nutrition_verified_at %}
+                        (Verified {{ item.nutrition_verified_at.strftime('%Y-%m-%d') }})
+                        {% elif item.nutrition_status == 'ESTIMATED' %}
+                        (Estimated; may vary)
+                        {% endif %}
+                      </span>
+                      {% endif %}
+                    </div>
                   </td>
                   <td>{{ item.flavour or '-' }} / {{ item.size or '-' }}</td>
                   <td>{{ item.quantity }}</td>

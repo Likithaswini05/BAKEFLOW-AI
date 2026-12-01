@@ -11,6 +11,8 @@ from app.extensions import db
 from app.models import (
     BusinessSettings,
     Customer,
+    Notification,
+    NutritionVerificationHistory,
     Order,
     Product,
     ProductCategory,
@@ -18,6 +20,13 @@ from app.models import (
 )
 from app.owner import owner_bp
 from app.owner.forms import OwnerLoginForm, OwnerRegisterForm
+from app.services.nutrition import (
+    INGREDIENT_NUTRITION_PER_100G,
+    STATUS_VERIFIED,
+    parse_recipe_ingredients,
+    update_product_recipe_and_nutrition,
+    verify_product_nutrition,
+)
 
 
 def owner_exists() -> bool:
@@ -161,11 +170,17 @@ def dashboard():
         ).count(),
     }
     business_settings = BusinessSettings.query.first()
-    recent_products = (
-        Product.query.order_by(Product.created_at.desc()).limit(6).all()
+    all_products = (
+        Product.query.order_by(Product.name.asc()).all()
     )
     recent_orders = (
         Order.query.order_by(Order.created_at.desc()).limit(6).all()
+    )
+    nutrition_requests = (
+        Notification.query.filter(Notification.message.ilike("%Nutrition info request%"))
+        .order_by(Notification.created_at.desc())
+        .limit(5)
+        .all()
     )
 
     category_rows = (
@@ -194,7 +209,111 @@ def dashboard():
         "owner/dashboard.html",
         stats=stats,
         business_settings=business_settings,
-        recent_products=recent_products,
+        recent_products=all_products,
         recent_orders=recent_orders,
+        nutrition_requests=nutrition_requests,
         chart_data=chart_data,
     )
+
+
+@owner_bp.route("/products/<int:product_id>/nutrition", methods=["GET", "POST"])
+@owner_required
+def manage_product_nutrition(product_id: int):
+    """Allow authorized owners to edit recipe ingredients, review estimates, and inspect audit history."""
+    product = db.session.get(Product, product_id)
+    if product is None:
+        flash("Product not found.", "warning")
+        return redirect(url_for("owner.dashboard"))
+
+    if request.method == "POST":
+        ingredient_keys = request.form.getlist("ingredient_key[]")
+        ingredient_grams = request.form.getlist("ingredient_grams[]")
+        servings_raw = request.form.get("servings_count", "").strip()
+        serving_label = request.form.get("serving_size_label", "").strip()
+        reason = request.form.get("change_reason", "").strip() or None
+
+        ingredients: list[dict[str, object]] = []
+        try:
+            for key, grams_str in zip(ingredient_keys, ingredient_grams):
+                key_clean = key.strip()
+                grams_clean = grams_str.strip()
+                if not key_clean and not grams_clean:
+                    continue
+                if not key_clean or not grams_clean:
+                    raise ValueError(
+                        "Each recipe row must include both an ingredient and a quantity in grams."
+                    )
+                ingredients.append({"ingredient": key_clean, "grams": grams_clean})
+
+            servings_val = int(servings_raw) if servings_raw else None
+            manual_nutrition = {
+                "calories_per_serving": request.form.get("manual_calories"),
+                "sugar_g_per_serving": request.form.get("manual_sugar"),
+                "protein_g_per_serving": request.form.get("manual_protein"),
+                "fat_g_per_serving": request.form.get("manual_fat"),
+            }
+            update_product_recipe_and_nutrition(
+                product=product,
+                ingredients=ingredients,
+                servings_count=servings_val,
+                serving_size_label=serving_label,
+                changed_by=current_user.username,
+                manual_nutrition=manual_nutrition,
+                reason=reason,
+            )
+            flash(
+                "Recipe & nutrition updated. Status is now "
+                f"{product.nutrition_status.replace('_', ' ')}.",
+                "success",
+            )
+            return redirect(
+                url_for("owner.manage_product_nutrition", product_id=product.id)
+            )
+        except ValueError as exc:
+            flash(str(exc), "danger")
+
+    parsed_ingredients = parse_recipe_ingredients(product.recipe_ingredients_json)
+    history_rows = (
+        product.nutrition_history.order_by(
+            NutritionVerificationHistory.created_at.desc()
+        ).all()
+    )
+    last_verified_entry = (
+        product.nutrition_history.filter_by(new_status=STATUS_VERIFIED)
+        .order_by(NutritionVerificationHistory.created_at.desc())
+        .first()
+    )
+    return render_template(
+        "owner/nutrition.html",
+        product=product,
+        ingredients=parsed_ingredients,
+        ingredient_catalog=INGREDIENT_NUTRITION_PER_100G,
+        history_rows=history_rows,
+        last_verified_entry=last_verified_entry,
+    )
+
+
+@owner_bp.route("/products/<int:product_id>/nutrition/verify", methods=["POST"])
+@owner_required
+def verify_product_nutrition_route(product_id: int):
+    """Manually mark a product's nutrition as VERIFIED by the authenticated owner."""
+    product = db.session.get(Product, product_id)
+    if product is None:
+        flash("Product not found.", "warning")
+        return redirect(url_for("owner.dashboard"))
+
+    note = request.form.get("verification_note", "").strip() or None
+    try:
+        verify_product_nutrition(
+            product=product,
+            owner_user=current_user,
+            note=note,
+        )
+        flash(
+            f"Nutrition for '{product.name}' marked as Verified by Bakery.",
+            "success",
+        )
+    except (PermissionError, ValueError) as exc:
+        flash(str(exc), "danger")
+
+    return redirect(url_for("owner.manage_product_nutrition", product_id=product.id))

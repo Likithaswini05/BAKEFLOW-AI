@@ -190,7 +190,10 @@
                   <th>Product</th>
                   <th>Category</th>
                   <th>Price</th>
+                  <th>Nutrition Status</th>
+                  <th>Last Verified</th>
                   <th>Availability</th>
+                  <th class="text-end">Nutrition</th>
                 </tr>
               </thead>
               <tbody>
@@ -200,11 +203,30 @@
                   <td class="small text-muted-brown">{{ product.category.name }}</td>
                   <td class="fw-semibold">{{ product.base_price|inr }}</td>
                   <td>
+                    {% set nutrition_status = product.nutrition_status %}
+                    {% include "partials/_nutrition_badge.html" %}
+                  </td>
+                  <td class="small text-muted-brown">
+                    {% if product.nutrition_verified_at %}
+                    {{ product.nutrition_verified_at.strftime('%Y-%m-%d') }}
+                    {% else %}
+                    &mdash;
+                    {% endif %}
+                  </td>
+                  <td>
                     {% if product.is_available %}
                     <span class="badge bg-pastel-mint rounded-pill">Available</span>
                     {% else %}
                     <span class="badge bg-secondary-subtle text-secondary rounded-pill">Unavailable</span>
                     {% endif %}
+                  </td>
+                  <td class="text-end">
+                    <a
+                      href="{{ url_for('owner.manage_product_nutrition', product_id=product.id) }}"
+                      class="btn btn-sm btn-outline-chocolate"
+                    >
+                      Manage
+                    </a>
                   </td>
                 </tr>
                 {% endfor %}
@@ -221,7 +243,7 @@
       </div>
 
       <div class="col-lg-4">
-        <div class="contact-card pastel-tile-0 p-4 h-100">
+        <div class="contact-card pastel-tile-0 p-4 mb-4">
           <h2 class="h5 fw-bold text-chocolate mb-3">Business Settings</h2>
           {% if business_settings %}
           <ul class="list-unstyled small text-muted-brown d-grid gap-2 mb-0">
@@ -235,6 +257,22 @@
           <p class="small text-muted-brown mb-0">
             Business settings have not been seeded yet. Run <code>python seed.py</code>.
           </p>
+          {% endif %}
+        </div>
+
+        <div class="contact-card pastel-tile-1 p-4">
+          <h2 class="h5 fw-bold text-chocolate mb-3">Customer Nutrition Requests</h2>
+          {% if nutrition_requests %}
+          <ul class="list-unstyled small text-muted-brown d-grid gap-2 mb-0">
+            {% for req in nutrition_requests %}
+            <li class="p-2 rounded-3 bg-light">
+              <div class="text-chocolate fw-semibold">{{ req.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+              <div>{{ req.message }}</div>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="small text-muted-brown mb-0">No nutrition info requests yet.</p>
           {% endif %}
         </div>
       </div>

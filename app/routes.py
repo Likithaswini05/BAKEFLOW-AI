@@ -21,8 +21,14 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.demo_data import BAKERY_SERVICES, ORDERING_STEPS
 from app.extensions import db
-from app.forms import CustomCakeOrderForm, OrderTrackingForm, ProductOrderForm
+from app.forms import (
+    CustomCakeOrderForm,
+    NutritionRequestForm,
+    OrderTrackingForm,
+    ProductOrderForm,
+)
 from app.models import OrderStatusHistory, Product, ProductCategory
+from app.services.nutrition import create_nutrition_info_request
 from app.services.orders import (
     create_catalog_order,
     create_custom_cake_order,
@@ -144,6 +150,7 @@ def product_detail(product_id: int):
 
     settings = get_business_settings_safe()
     form = ProductOrderForm()
+    nutrition_form = NutritionRequestForm()
     flavours = product.flavours_list or ["House Classic Flavour"]
     sizes = product.sizes_list or ["Standard Size"]
     form.flavour.choices = [(f, f) for f in flavours]
@@ -160,7 +167,12 @@ def product_detail(product_id: int):
                 "warning",
             )
             return (
-                render_template("product_detail.html", product=product, form=form),
+                render_template(
+                    "product_detail.html",
+                    product=product,
+                    form=form,
+                    nutrition_form=nutrition_form,
+                ),
                 400,
             )
 
@@ -185,7 +197,12 @@ def product_detail(product_id: int):
             except ValueError as exc:
                 flash(str(exc), "danger")
                 return (
-                    render_template("product_detail.html", product=product, form=form),
+                    render_template(
+                        "product_detail.html",
+                        product=product,
+                        form=form,
+                        nutrition_form=nutrition_form,
+                    ),
                     400,
                 )
             except Exception:
@@ -195,7 +212,12 @@ def product_detail(product_id: int):
                     "danger",
                 )
                 return (
-                    render_template("product_detail.html", product=product, form=form),
+                    render_template(
+                        "product_detail.html",
+                        product=product,
+                        form=form,
+                        nutrition_form=nutrition_form,
+                    ),
                     500,
                 )
 
@@ -214,7 +236,40 @@ def product_detail(product_id: int):
                 url_for("main.order_confirmation", order_number=order.order_number)
             )
 
-    return render_template("product_detail.html", product=product, form=form)
+    return render_template(
+        "product_detail.html",
+        product=product,
+        form=form,
+        nutrition_form=nutrition_form,
+    )
+
+
+@main_bp.route("/product/<int:product_id>/request-nutrition", methods=["POST"])
+def request_product_nutrition(product_id: int):
+    """Save a customer request for missing product nutrition info."""
+    if not _tables_ready("products", "product_categories"):
+        abort(404)
+
+    product = db.session.get(Product, product_id)
+    if product is None or not product.category.is_active:
+        abort(404)
+
+    nutrition_form = NutritionRequestForm()
+    if nutrition_form.validate_on_submit():
+        create_nutrition_info_request(
+            product=product,
+            requester_name=nutrition_form.requester_name.data,
+            requester_contact=nutrition_form.requester_contact.data,
+            notes=nutrition_form.notes.data,
+        )
+        flash(
+            "Your request for nutrition details has been sent to the bakery owner.",
+            "success",
+        )
+        return redirect(url_for("main.product_detail", product_id=product.id))
+
+    flash("Please enter your name and phone or email to request nutrition info.", "warning")
+    return redirect(url_for("main.product_detail", product_id=product.id))
 
 
 @main_bp.route("/custom-order", methods=["GET", "POST"])
@@ -244,6 +299,7 @@ def custom_order():
                 delivery_address=form.delivery_address.data,
                 special_instructions=form.special_instructions.data,
                 submission_token=form.submission_token.data,
+                request_nutrition_info=bool(form.request_nutrition_info.data),
             )
         except Exception:
             current_app.logger.exception("Error creating custom cake order")

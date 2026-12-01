@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+
+{% block title %}Nutrition &amp; Recipe Management | {{ product.name }} | OVENIQ{% endblock %}
+
+{% block content %}
+<section class="py-5">
+  <div class="container">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+      <div>
+        <a href="{{ url_for('owner.dashboard') }}" class="small fw-semibold link-chocolate">
+          &larr; Back to Owner Dashboard
+        </a>
+        <h1 class="h2 fw-bold text-chocolate mt-2 mb-1">{{ product.name }}</h1>
+        <p class="small text-muted-brown mb-0">
+          Manage recipe ingredients, review calculated estimates, and verify bakery nutrition.
+        </p>
+      </div>
+      <div>
+        {% set nutrition_status = product.nutrition_status %}
+        {% include "partials/_nutrition_badge.html" %}
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Recipe & Ingredient Editor -->
+      <div class="col-lg-7">
+        <div class="contact-card p-4 mb-4">
+          <h2 class="h5 fw-bold text-chocolate mb-3">Recipe Ingredients &amp; Servings</h2>
+          <p class="small text-muted-brown mb-3">
+            Enter ingredient weights in grams and total servings. Saving a modified recipe
+            recalculates <strong>Estimated Nutrition</strong> and automatically invalidates any
+            previous verification so you can review and re-verify.
+          </p>
+
+          <form
+            method="post"
+            action="{{ url_for('owner.manage_product_nutrition', product_id=product.id) }}"
+          >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+            <div class="row g-3 mb-3">
+              <div class="col-sm-4">
+                <label for="servingsCount" class="form-label small fw-semibold text-chocolate">
+                  Total Servings
+                </label>
+                <input
+                  id="servingsCount"
+                  type="number"
+                  min="1"
+                  name="servings_count"
+                  class="form-control"
+                  value="{{ product.servings_count or 10 }}"
+                  required
+                />
+              </div>
+              <div class="col-sm-8">
+                <label for="servingSizeLabel" class="form-label small fw-semibold text-chocolate">
+                  Serving Size Description
+                </label>
+                <input
+                  id="servingSizeLabel"
+                  type="text"
+                  name="serving_size_label"
+                  class="form-control"
+                  placeholder="e.g. 1 slice (100 g)"
+                  value="{{ product.serving_size_label or '' }}"
+                />
+              </div>
+            </div>
+
+            <div class="mb-2 d-flex justify-content-between align-items-center">
+              <span class="small fw-semibold text-chocolate">Ingredient Quantities (grams)</span>
+              <button
+                type="button"
+                id="addIngredientRowBtn"
+                class="btn btn-sm btn-outline-chocolate"
+              >
+                <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Add Ingredient
+              </button>
+            </div>
+
+            <div id="ingredientRowsContainer" class="d-grid gap-2 mb-3">
+              {% set rows_to_render = ingredients if ingredients else [{"ingredient": "", "grams": ""}] %}
+              {% for row in rows_to_render %}
+              <div class="row g-2 align-items-center ingredient-row">
+                <div class="col-7">
+                  <select name="ingredient_key[]" class="form-select form-select-sm" aria-label="Ingredient">
+                    <option value="">-- Select Ingredient --</option>
+                    {% for key, meta in ingredient_catalog.items() %}
+                    <option value="{{ key }}" {% if row.ingredient == key %}selected{% endif %}>
+                      {{ meta.label }}
+                    </option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-3">
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    name="ingredient_grams[]"
+                    class="form-control form-control-sm"
+                    placeholder="Grams"
+                    value="{{ row.grams }}"
+                    aria-label="Weight in grams"
+                  />
+                </div>
+                <div class="col-2 d-grid">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-danger remove-ingredient-btn"
+                    title="Remove row"
+                  >
+                    <i class="bi bi-trash" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+
+            <hr class="border-cream my-3" />
+            <p class="small text-muted-brown mb-2">
+              <strong>Optional Manual Override</strong> (used only if recipe rows above are left empty):
+            </p>
+            <div class="row g-2 mb-3">
+              <div class="col-6 col-sm-3">
+                <label for="manualCal" class="form-label small text-muted-brown mb-1">Calories (kcal)</label>
+                <input id="manualCal" type="number" step="0.01" min="0" name="manual_calories" class="form-control form-control-sm" />
+              </div>
+              <div class="col-6 col-sm-3">
+                <label for="manualSugar" class="form-label small text-muted-brown mb-1">Sugar (g)</label>
+                <input id="manualSugar" type="number" step="0.01" min="0" name="manual_sugar" class="form-control form-control-sm" />
+              </div>
+              <div class="col-6 col-sm-3">
+                <label for="manualProtein" class="form-label small text-muted-brown mb-1">Protein (g)</label>
+                <input id="manualProtein" type="number" step="0.01" min="0" name="manual_protein" class="form-control form-control-sm" />
+              </div>
+              <div class="col-6 col-sm-3">
+                <label for="manualFat" class="form-label small text-muted-brown mb-1">Fat (g)</label>
+                <input id="manualFat" type="number" step="0.01" min="0" name="manual_fat" class="form-control form-control-sm" />
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="changeReason" class="form-label small fw-semibold text-chocolate">
+                Update Reason (Optional)
+              </label>
+              <input
+                id="changeReason"
+                type="text"
+                name="change_reason"
+                class="form-control form-control-sm"
+                placeholder="e.g. Updated cocoa buttercream weight"
+              />
+            </div>
+
+            <button type="submit" class="btn btn-chocolate">
+              Save Recipe &amp; Calculate Nutrition
+            </button>
+          </form>
+        </div>
+
+        <!-- Audit Trail -->
+        <div class="contact-card p-4">
+          <h2 class="h5 fw-bold text-chocolate mb-3">Verification Audit History</h2>
+          {% if history_rows %}
+          <div class="table-responsive">
+            <table class="table align-middle small mb-0">
+              <thead>
+                <tr class="text-muted-brown">
+                  <th>Date (UTC)</th>
+                  <th>Transition</th>
+                  <th>By</th>
+                  <th>Reason</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for entry in history_rows %}
+                <tr>
+                  <td>{{ entry.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                  <td>
+                    <span class="text-muted-brown">{{ entry.previous_status or 'NEW' }}</span>
+                    &rarr;
+                    <strong class="text-chocolate">{{ entry.new_status }}</strong>
+                  </td>
+                  <td>{{ entry.changed_by }}</td>
+                  <td>{{ entry.reason or '-' }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="small text-muted-brown mb-0">No verification history events recorded yet.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Review & Manual Verification Column -->
+      <div class="col-lg-5">
+        <div class="contact-card pastel-tile-2 p-4 mb-4">
+          <h2 class="h5 fw-bold text-chocolate mb-3">Nutrition Summary &amp; Verification</h2>
+
+          {% if product.calories_per_serving is not none %}
+          <div class="small text-muted-brown mb-2">
+            Per serving{% if product.serving_size_label %} ({{ product.serving_size_label }}){% endif %}:
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="small text-muted-brown">Calories</div>
+                <div class="h5 fw-bold text-chocolate mb-0">{{ "%.1f"|format(product.calories_per_serving) }} kcal</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="small text-muted-brown">Sugar</div>
+                <div class="h5 fw-bold text-chocolate mb-0">{{ "%.1f"|format(product.sugar_g_per_serving) }} g</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="small text-muted-brown">Protein</div>
+                <div class="h5 fw-bold text-chocolate mb-0">{{ "%.1f"|format(product.protein_g_per_serving) }} g</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="small text-muted-brown">Fat</div>
+                <div class="h5 fw-bold text-chocolate mb-0">{{ "%.1f"|format(product.fat_g_per_serving) }} g</div>
+              </div>
+            </div>
+          </div>
+
+          {% if product.nutrition_status == 'ESTIMATED' %}
+          <div class="alert alert-warning small mb-3">
+            <strong>Estimated Values:</strong> Values are calculated from ingredient data and may
+            vary based on preparation and serving size. Review before marking as Verified.
+          </div>
+          {% endif %}
+
+          <div class="small text-muted-brown mb-3">
+            {% if product.nutrition_status == 'VERIFIED' and product.nutrition_verified_at %}
+            <i class="bi bi-patch-check-fill text-success me-1" aria-hidden="true"></i>
+            <strong>Verified on:</strong> {{ product.nutrition_verified_at.strftime('%Y-%m-%d %H:%M UTC') }}
+            by {{ product.nutrition_verified_by }}.
+            {% elif last_verified_entry %}
+            <i class="bi bi-exclamation-triangle text-warning me-1" aria-hidden="true"></i>
+            Last verified on {{ last_verified_entry.created_at.strftime('%Y-%m-%d %H:%M UTC') }}
+            (invalidated by recipe update — re-verification required).
+            {% else %}
+            Not verified yet.
+            {% endif %}
+          </div>
+
+          {% if product.nutrition_status != 'VERIFIED' %}
+          <form
+            method="post"
+            action="{{ url_for('owner.verify_product_nutrition_route', product_id=product.id) }}"
+          >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <div class="mb-3">
+              <label for="verifyNote" class="form-label small fw-semibold text-chocolate">
+                Owner Verification Note (Optional)
+              </label>
+              <input
+                id="verifyNote"
+                type="text"
+                name="verification_note"
+                class="form-control form-control-sm"
+                placeholder="Confirmed actual bakery recipe & portion weights"
+              />
+            </div>
+            <button type="submit" class="btn btn-chocolate w-100">
+              <i class="bi bi-patch-check me-1" aria-hidden="true"></i>Mark Nutrition as Verified by Bakery
+            </button>
+          </form>
+          {% endif %}
+          {% else %}
+          <div class="alert alert-secondary small mb-0">
+            <strong>Nutrition Information Not Available.</strong> Add recipe ingredient quantities
+            on the left to calculate an estimate before verifying.
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const container = document.getElementById("ingredientRowsContainer");
+    const addBtn = document.getElementById("addIngredientRowBtn");
+    if (!container || !addBtn) return;
+
+    const bindRemove = (btn) => {
+      btn.addEventListener("click", () => {
+        const rows = container.querySelectorAll(".ingredient-row");
+        if (rows.length > 1) {
+          btn.closest(".ingredient-row").remove();
+        } else {
+          const row = btn.closest(".ingredient-row");
+          row.querySelector("select").value = "";
+          row.querySelector("input").value = "";
+        }
+      });
+    };
+
+    container.querySelectorAll(".remove-ingredient-btn").forEach(bindRemove);
+
+    addBtn.addEventListener("click", () => {
+      const firstRow = container.querySelector(".ingredient-row");
+      const clone = firstRow.cloneNode(true);
+      clone.querySelector("select").value = "";
+      clone.querySelector("input").value = "";
+      bindRemove(clone.querySelector(".remove-ingredient-btn"));
+      container.appendChild(clone);
+    });
+  });
+</script>
+{% endblock %}

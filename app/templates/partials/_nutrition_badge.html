@@ -1,0 +1,5 @@
+{% set meta = nutrition_badge(nutrition_status) %}
+<span class="badge {{ meta.badge_class }} rounded-pill d-inline-flex align-items-center gap-1">
+  <i class="bi {{ meta.icon }}" aria-hidden="true"></i>
+  <span>{{ meta.label }}</span>
+</span>
