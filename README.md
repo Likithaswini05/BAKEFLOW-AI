@@ -68,9 +68,9 @@ This repository includes a complete Render Blueprint in [render.yaml](render.yam
 
 ### Render Dashboard Steps
 
-1. Push this repository to GitHub (`https://github.com/Likithaswini05/BAKEFLOW-AGENT`).
+1. Push this repository to GitHub (`https://github.com/Likithaswini05/BAKEFLOW-AI`).
 2. Sign in to [Render Dashboard](https://dashboard.render.com/) and click **New + → Blueprint**.
-3. Connect your GitHub account and select `Likithaswini05/BAKEFLOW-AGENT`.
+3. Connect your GitHub account and select `Likithaswini05/BAKEFLOW-AI`.
 4. Render will read `render.yaml` and create both `oveniq-db` (PostgreSQL) and `oveniq-web` (Web Service).
 5. When prompted (or under **Environment** for `oveniq-web`), enter your `GROQ_API_KEY` (and confirm `GROQ_MODEL=llama-3.3-70b-versatile`). `SECRET_KEY` and `DATABASE_URL` are generated/linked automatically.
 6. After the first deploy finishes, open `https://<your-service>.onrender.com/owner/register` to create your owner account, then verify `/`, `/menu`, `/custom-order`, `/track-order`, `/health`, and the floating **Ask OVENIQ AI** chat widget.
